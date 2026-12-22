@@ -1315,3 +1315,115 @@ kbd {
     display: inline-flex;
   }
 }
+
+/* Hidden focusable input inside Endless code box so mobile/tablet soft keyboards open */
+.endless-code-box {
+  position: relative;
+}
+
+.endless-mobile-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  color: transparent;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  resize: none;
+  padding: 0;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1;
+  caret-color: transparent;
+  z-index: 2;
+}
+
+/* Docked C++ Symbol Bar (mobile / tablet) */
+.mobile-symbol-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: rgba(34, 36, 39, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono, monospace);
+}
+
+.mobile-symbol-bar.hidden {
+  display: none !important;
+}
+
+.sym-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.sym-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.sym-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sym-btn {
+  flex-shrink: 0;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-main, #d1d0c5);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sym-btn:active {
+  background: rgba(226, 183, 20, 0.2);
+  border-color: rgba(226, 183, 20, 0.5);
+  color: var(--accent, #e2b714);
+}
+
+.sym-btn.sym-auto {
+  padding: 0 10px;
+  font-size: 0.74rem;
+  color: var(--text-sub, #8a8d91);
+}
+
+.sym-btn.sym-auto.active {
+  color: var(--accent, #e2b714);
+  border-color: rgba(226, 183, 20, 0.45);
+  background: rgba(226, 183, 20, 0.12);
+}
+
+.sym-btn.sym-act {
+  font-size: 0.74rem;
+  padding: 0 9px;
+  color: var(--text-sub, #a0a3a8);
+}

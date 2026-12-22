@@ -268,10 +268,16 @@ export function createValidator(target, explicitChunks = null, options = {}) {
         state.chunkBuffer = "";
         state.showGhost = false;
         syncActiveChunk();
+        let autoCommitted = "";
+        if (!state.complete && state.symbolAutoFill) {
+          const filled = commitSymbolAutoFill(state.cursor);
+          if (filled) autoCommitted = filled;
+        }
         return {
           action: "commit",
-          autoFlow: false,
-          committed: expectedRemainder,
+          autoFlow: Boolean(autoCommitted),
+          symbolAutoFill: Boolean(autoCommitted),
+          committed: expectedRemainder + autoCommitted,
           crossedChunk: true,
           complete: state.complete
         };
@@ -293,6 +299,28 @@ export function createValidator(target, explicitChunks = null, options = {}) {
       // - nonSpaceDist >= 3 mid-word drift
       if (ch !== " " && ((isWrongDelimiter && nonSpaceDist >= 2) || nonSpaceDist >= 3)) {
         return triggerRescue();
+      }
+
+      // Auto-fill: if the typed buffer matches the expected prefix with zero errors
+      // and the very next expected char starts a symbol token, fill the contiguous symbol run automatically.
+      const newBufferAbsEnd = state.cursor + state.chunkBuffer.length;
+      if (
+        state.symbolAutoFill &&
+        state.chunkBuffer === expectedPrefix &&
+        !state.complete &&
+        matchAutoFillToken(newBufferAbsEnd) !== null
+      ) {
+        const committed = commitSymbolAutoFill(newBufferAbsEnd);
+        if (committed !== null) {
+          return {
+            action: "commit",
+            autoFlow: true,
+            symbolAutoFill: true,
+            committed,
+            crossedChunk: true,
+            complete: state.complete
+          };
+        }
       }
 
       return {

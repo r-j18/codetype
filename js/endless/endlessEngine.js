@@ -25,6 +25,7 @@ import { sound } from "../audio.js";
 import { animateModalClose, prefersReducedMotion, showToast } from "../ui/transitions.js";
 import { applyTaskRR } from "../core/rankEngine.js";
 import { createTaskTimer } from "../core/taskTimer.js";
+import { MobileSymbolBar, isSymbolAutoFillEnabled } from "../core/mobileInput.js";
 
 const FLASHCARD_DURATION_MS = 5000;
 const TOPIC_COMPLETE_BANNER_MS = 1200;
@@ -134,7 +135,9 @@ export class EndlessEngine {
       }
     } else if (this.subView === "TASK" && this.currentTask) {
       this._renderTask();
+      this._syncSymbolBarVisibility();
     } else if (this.subView === "ALL_DONE") {
+      this.symbolBar?.hide();
       this._renderAllDone();
     } else {
       this._advance();
@@ -151,6 +154,7 @@ export class EndlessEngine {
     this._stopFlashcardLoop();
     this._stopTaskTimer();
     this._hidePauseMenu();
+    this.symbolBar?.hide();
     clearTimeout(this.completeTimerId);
     clearTimeout(this.passAdvanceTimerId);
     this.paused = false;
@@ -166,6 +170,7 @@ export class EndlessEngine {
     this.pausedAtMs = performance.now();
     if (this.taskTimer) this.taskTimer.pause();
     this._syncStopwatchUI(false);
+    this.symbolBar?.hide();
     if (this.subView === "FLASHCARD") {
       this.fcFrozen = true;
       this._updateFlashcardPauseUI();
@@ -184,8 +189,9 @@ export class EndlessEngine {
       this.taskStartMs += pauseDuration;
       if (this.taskTimer) this.taskTimer.resume();
       this._syncStopwatchUI(true);
-      const codeBox = this.root.querySelector("#endless-code-box");
-      if (codeBox) codeBox.focus({ preventScroll: true });
+      this._syncSymbolBarVisibility();
+      const inputEl = this.root.querySelector("#endless-mobile-input") || this.root.querySelector("#endless-code-box");
+      if (inputEl) inputEl.focus({ preventScroll: true });
     } else if (this.subView === "FLASHCARD") {
       if (!this.fcAwaitingStart) {
         this.fcFrozen = false;
@@ -560,6 +566,7 @@ export class EndlessEngine {
 
   _showFlashcard(subtopic, bannerNote, onDone) {
     this._stopFlashcardLoop();
+    this.symbolBar?.hide();
     this.subView = "FLASHCARD";
     this.fcSubtopic = subtopic;
     this.fcBannerNote = bannerNote;
@@ -700,11 +707,14 @@ export class EndlessEngine {
     this.currentSubtopicId = subtopicId;
     if (!preserveState) {
       this.currentTaskRRBlocked = false;
-      this.validator = createValidator(task.target, task.chunks);
+      this.validator = createValidator(task.target, task.chunks, {
+        symbolAutoFill: isSymbolAutoFillEnabled()
+      });
       this.taskStartMs = performance.now();
     }
     this.transitioning = false;
     this._renderTask();
+    this._syncSymbolBarVisibility();
     // Start timer only if it wasn't already started on the preceding flashcard
     if (!this.taskTimer) {
       this._startTaskTimer();
@@ -971,7 +981,22 @@ export class EndlessEngine {
       e.preventDefault();
     }
 
-    const result = this.validator.processKey(e.key);
+    // Soft keyboards on Android/iOS emit Unidentified/Process on keydown and send the char via `input`
+    if (e.isComposing || e.key === "Unidentified" || e.key === "Process") {
+      return;
+    }
+
+    // Prevent default for printable chars & Backspace so the hidden textarea doesn't double-fire `input`
+    if (e.key.length === 1 || e.key === "Backspace") {
+      e.preventDefault();
+    }
+
+    this._processInputKey(e.key);
+  }
+
+  _processInputKey(key) {
+    if (!this.validator) return;
+    const result = this.validator.processKey(key);
     if (result.action === "ignore") return;
 
     if (result.action === "commit" || result.action === "buffer") {
@@ -988,6 +1013,45 @@ export class EndlessEngine {
       sound.error();
       this._triggerStrikeFlash();
       this._updateCodeDisplay();
+    }
+  }
+
+  _ensureSymbolBar() {
+    if (this.symbolBar || typeof document === "undefined") return;
+    this.symbolBar = new MobileSymbolBar({
+      onInsert: (sym) => {
+        if (!this.active || this.paused || this.subView !== "TASK" || this.transitioning) return;
+        for (const ch of sym) {
+          this._processInputKey(ch);
+        }
+      },
+      onHint: () => {
+        if (!this.active || this.paused || this.subView !== "TASK" || this.transitioning) return;
+        this._processInputKey("Tab");
+      },
+      onSkip: () => {
+        if (!this.active || this.paused || this.subView !== "TASK" || this.transitioning) return;
+        this._finishCurrentTask("skipped");
+      },
+      onPause: () => {
+        this.pause();
+      },
+      onAutoChange: (enabled) => {
+        this.validator?.setSymbolAutoFill(enabled);
+      }
+    });
+  }
+
+  _syncSymbolBarVisibility() {
+    const isTouchOrTablet =
+      typeof window !== "undefined" &&
+      ((typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
+        window.innerWidth <= 1180);
+    if (this.active && !this.paused && this.subView === "TASK" && isTouchOrTablet) {
+      this._ensureSymbolBar();
+      this.symbolBar?.show();
+    } else {
+      this.symbolBar?.hide();
     }
   }
 
@@ -1145,10 +1209,21 @@ export class EndlessEngine {
         <div class="endless-task-stage">
           <h1 class="endless-prompt">${escapeHtml(this.currentTask.prompt)}</h1>
 
-          <div class="endless-code-box" id="endless-code-box" tabindex="0">
+          <div class="endless-code-box" id="endless-code-box" tabindex="-1">
+            <textarea
+              class="endless-mobile-input"
+              id="endless-mobile-input"
+              autocapitalize="off"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              inputmode="text"
+              enterkeyhint="next"
+              aria-label="Code input"
+            ></textarea>
             <div class="endless-code-display" id="endless-code-display"></div>
             <div class="focus-overlay hidden" id="endless-focus-overlay">
-              <span>Click or press any key to focus</span>
+              <span>Click or tap to focus</span>
             </div>
           </div>
 
@@ -1185,26 +1260,48 @@ export class EndlessEngine {
     }
 
     const codeBox = this.root.querySelector("#endless-code-box");
+    const mobileInput = this.root.querySelector("#endless-mobile-input");
     const focusOverlay = this.root.querySelector("#endless-focus-overlay");
-    if (codeBox) {
-      codeBox.addEventListener("blur", () => {
+    if (codeBox && mobileInput) {
+      mobileInput.addEventListener("input", (e) => {
+        if (!this.active || this.paused || this.subView !== "TASK" || this.transitioning) {
+          mobileInput.value = "";
+          return;
+        }
+        // Only handle soft-keyboard/IME inputs that weren't already processed on keydown
+        if (e.inputType === "deleteContentBackward") {
+          this._processInputKey("Backspace");
+        } else if (e.inputType === "insertLineBreak") {
+          this._processInputKey("Enter");
+        } else if (typeof e.data === "string" && e.data.length > 0) {
+          for (const ch of e.data) {
+            this._processInputKey(ch);
+          }
+        }
+        mobileInput.value = "";
+      });
+      mobileInput.addEventListener("blur", () => {
         if (this.active && !this.paused && this.subView === "TASK" && !this.transitioning) {
           if (focusOverlay) focusOverlay.classList.remove("hidden");
           if (this.taskTimer) this.taskTimer.pause();
           this._syncStopwatchUI(false);
         }
       });
-      codeBox.addEventListener("focus", () => {
+      mobileInput.addEventListener("focus", () => {
         if (focusOverlay) focusOverlay.classList.add("hidden");
         if (this.active && !this.paused && this.subView === "TASK" && !this.transitioning) {
           if (this.taskTimer) this.taskTimer.resume();
           this._syncStopwatchUI(true);
         }
       });
+      codeBox.addEventListener("click", () => mobileInput.focus({ preventScroll: true }));
       if (focusOverlay) {
-        focusOverlay.addEventListener("click", () => codeBox.focus({ preventScroll: true }));
+        focusOverlay.addEventListener("click", (e) => {
+          e.stopPropagation();
+          mobileInput.focus({ preventScroll: true });
+        });
       }
-      codeBox.focus({ preventScroll: true });
+      mobileInput.focus({ preventScroll: true });
     }
 
     this._updateCodeDisplay();
