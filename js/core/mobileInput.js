@@ -145,11 +145,16 @@ export class MobileSymbolBar {
     this.barEl.style.width = `${Math.round(vv.width)}px`;
   }
 
-  syncPositionSoon() {
+  syncPositionSoon(focusTarget = null) {
     this._clearPosTimers();
     this._updatePosition();
     for (const delay of [80, 220, 400]) {
-      const id = setTimeout(() => this._updatePosition(), delay);
+      const id = setTimeout(() => {
+        this._updatePosition();
+        if (focusTarget && delay === 220 && typeof focusTarget.scrollIntoView === "function") {
+          focusTarget.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      }, delay);
       this._posTimers.push(id);
     }
   }

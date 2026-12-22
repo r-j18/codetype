@@ -1293,7 +1293,7 @@ export class EndlessEngine {
           if (this.taskTimer) this.taskTimer.resume();
           this._syncStopwatchUI(true);
           this._syncSymbolBarVisibility();
-          this.symbolBar?.syncPositionSoon();
+          this.symbolBar?.syncPositionSoon(codeBox);
         }
       });
       codeBox.addEventListener("click", () => mobileInput.focus({ preventScroll: true }));

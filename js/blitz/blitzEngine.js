@@ -119,7 +119,7 @@ export class BlitzEngine {
 
     this.el.hiddenInput.addEventListener("focus", () => {
       this._syncSymbolBarVisibility();
-      this.symbolBar?.syncPositionSoon();
+      this.symbolBar?.syncPositionSoon(this.el.codeBox);
     });
 
     this.el.hiddenInput.addEventListener("keydown", (e) => {

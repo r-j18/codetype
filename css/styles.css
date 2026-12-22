@@ -1436,3 +1436,9 @@ kbd {
 .sym-btn.sym-act svg {
   display: block;
 }
+
+.endless-code-box,
+.code-box {
+  scroll-margin-top: 24px;
+  scroll-margin-bottom: 84px;
+}
