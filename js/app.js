@@ -303,8 +303,8 @@ function switchView(view, options = {}) {
     if (prevView !== null) animateDirectionalEnter(el.homeView, "left", "view");
   } else if (view === "endless") {
     el.brandBadge.textContent = "ENDLESS";
-    if (prevView !== null) endlessEngine.restartTopic();
     endlessEngine.activate();
+    if (prevView !== null) endlessEngine.restartTopic();
     if (prevView !== null) animateDirectionalEnter(el.endlessView, direction, "view");
   } else if (view === "blitz") {
     el.brandBadge.textContent = blitzEngine.mode === "infinite" ? "INFINITE" : "DSA BLITZ";
