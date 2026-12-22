@@ -68,7 +68,7 @@ export class StatsView {
         <div class="stats-container">
           <div class="stats-dashboard">
             <div class="stats-col-side">
-              <span class="stats-col-label">Band 1 · Foundations</span>
+              <span class="stats-col-label">Band 1 · ${escapeHtml(BAND_LABELS[1] || "Foundations")}</span>
               ${leftHtml}
             </div>
             <div class="stats-col-center">
@@ -76,7 +76,7 @@ export class StatsView {
               ${timeBucketsHtml}
             </div>
             <div class="stats-col-side">
-              <span class="stats-col-label">Band 2 · Patterns &amp; Strings</span>
+              <span class="stats-col-label">Band 2 · ${escapeHtml(BAND_LABELS[2] || "Patterns & Structures")}</span>
               ${rightHtml}
             </div>
           </div>
@@ -277,22 +277,24 @@ export class StatsView {
     const completed = new Set(s.endless?.completedTopicIds || []);
     const renderCard = (topic, idx) => {
       const ratings = topic.subtopics.map((sub) => getSubtopicRating(sub.id));
-      const avgRating = Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length);
+      const avgRating = ratings.length > 0
+        ? Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length)
+        : 0;
       const tier = ratingToTier(avgRating);
       const isDone = completed.has(topic.id);
 
       return `
-        <div class="stats-topic-card" style="padding:12px 14px;gap:6px;">
+        <div class="stats-topic-card stats-topic-compact">
           <div class="stats-topic-main" data-open-topic="${topic.id}">
             <div class="lib-card-meta">
               <span>Topic ${idx + 1}</span>
               <span class="${isDone ? "lib-seen-dot" : ""}">${isDone ? "cleared" : `${topic.subtopics.length} subtopics`}</span>
             </div>
-            <div class="lib-card-title" style="font-size:0.95rem;">${escapeHtml(topic.title)}</div>
+            <div class="lib-card-title stats-topic-title">${escapeHtml(topic.title)}</div>
             <div class="rating-bar-track">
               <div class="rating-bar-fill tier-${tier}" style="width: ${avgRating}%;"></div>
             </div>
-            <div class="lib-card-foot" style="margin-top:2px;">
+            <div class="lib-card-foot stats-topic-foot">
               <span>${getTierLabel(tier)} · ${avgRating}/100</span>
               <span style="color:var(--accent);">Inspect →</span>
             </div>
@@ -301,8 +303,9 @@ export class StatsView {
       `;
     };
 
-    const leftHtml = TOPICS.slice(0, 3).map((t, i) => renderCard(t, i)).join("");
-    const rightHtml = TOPICS.slice(3).map((t, i) => renderCard(t, i + 3)).join("");
+    const indexed = TOPICS.map((t, i) => ({ t, i }));
+    const leftHtml = indexed.filter((x) => x.t.band === 1).map((x) => renderCard(x.t, x.i)).join("");
+    const rightHtml = indexed.filter((x) => x.t.band === 2).map((x) => renderCard(x.t, x.i)).join("");
     return { leftHtml, rightHtml };
   }
 
@@ -310,7 +313,8 @@ export class StatsView {
     const topic = getTopicById(topicId);
     if (!topic) {
       this.selectedTopicId = null;
-      return this._renderTopicsGrid(s);
+      queueMicrotask(() => this.render());
+      return "";
     }
 
     const log = s.attemptLog || [];
@@ -368,7 +372,8 @@ export class StatsView {
     const sub = getSubtopicById(subtopicId);
     if (!sub) {
       this.selectedSubtopicId = null;
-      return this._renderTopicsGrid(s);
+      queueMicrotask(() => this.render());
+      return "";
     }
     const topic = getTopicById(sub.topicId);
     const attempts = (s.attemptLog || [])

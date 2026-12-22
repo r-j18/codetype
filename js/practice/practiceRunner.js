@@ -10,7 +10,7 @@ import { getSubtopicTier } from "../curriculum/rating.js";
 import { logAttempt } from "../storage.js";
 import { createValidator } from "../endless/inputValidator.js";
 import { sound } from "../audio.js";
-import { prefersReducedMotion } from "../ui/transitions.js";
+import { prefersReducedMotion, resolveClickCursorPos } from "../ui/transitions.js";
 
 function escapeHtml(str) {
   return String(str)
@@ -125,7 +125,9 @@ export class PracticeRunner {
       this._renderSummary();
       return;
     }
-    this.validator = createValidator(q.target, q.chunks);
+    this.validator = createValidator(q.target, q.chunks, {
+      chunkAlts: q.chunkAlts || null
+    });
     this.taskStartMs = performance.now();
     this.transitioning = false;
     this._renderTask(q);
@@ -145,9 +147,11 @@ export class PracticeRunner {
       topicId: q.topicId || this.subtopic?.topicId || "",
       subtopicId: q.subtopicId || this.subtopic?.id || "",
       signature: q.signature || "",
+      given: q.given || "",
       prompt: q.prompt,
       target: q.target,
       chunks: q.chunks,
+      chunkAlts: q.chunkAlts || null,
       outcome,
       strikes: vs.totalStrikes,
       durationMs,
@@ -201,13 +205,19 @@ export class PracticeRunner {
 
     if (e.altKey) return;
 
-    if (e.key === " " || e.key === "Tab" || e.key === "Enter") {
+    const NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
+    if (e.key === " " || e.key === "Tab" || e.key === "Enter" || e.key === "Backspace" || e.key === "Delete" || NAV_KEYS.has(e.key)) {
       e.preventDefault();
     }
 
     if (!this.validator) return;
     const res = this.validator.processKey(e.key);
     if (res.action === "ignore") return;
+
+    if (res.action === "nav") {
+      this._updateCodeDisplay();
+      return;
+    }
 
     if (res.action === "commit" || res.action === "buffer") {
       sound.tick();
@@ -243,6 +253,11 @@ export class PracticeRunner {
         ? "REATTEMPT · UNRATED"
         : `QUICK PRACTICE · ${this.index + 1}/${this.questions.length} · UNRATED`;
 
+    const given = (q.given || "").trim();
+    const givenHtml = given
+      ? `<p class="task-given"><span class="task-given-label">Given:</span><code>${escapeHtml(given)}</code></p>`
+      : "";
+
     this.root.innerHTML = `
       <div class="endless-container">
         <div class="endless-meta-strip">
@@ -257,6 +272,7 @@ export class PracticeRunner {
         </div>
 
         <div class="endless-task-stage">
+          ${givenHtml}
           <h1 class="endless-prompt">${escapeHtml(q.prompt)}</h1>
 
           <div class="endless-code-box" id="practice-code-box" tabindex="0">
@@ -279,7 +295,26 @@ export class PracticeRunner {
 
     this.root.querySelector("#practice-btn-exit")?.addEventListener("click", () => this._close());
     this.root.querySelector("#practice-btn-skip")?.addEventListener("click", () => this._finishCurrent("skipped"));
-    this.root.querySelector("#practice-code-box")?.focus({ preventScroll: true });
+    const codeBox = this.root.querySelector("#practice-code-box");
+    if (codeBox) {
+      codeBox.addEventListener("click", (ev) => {
+        if (this.validator) {
+          const displayEl = this.root.querySelector("#practice-code-display");
+          const vs = this.validator.getState();
+          const nextPos = resolveClickCursorPos(
+            displayEl,
+            "data-buf-idx",
+            ev.clientX,
+            ev.clientY,
+            (vs.chunkBuffer || "").length
+          );
+          this.validator.setCursorPos(nextPos);
+          this._updateCodeDisplay();
+        }
+        codeBox.focus({ preventScroll: true });
+      });
+      codeBox.focus({ preventScroll: true });
+    }
 
     this._updateCodeDisplay();
   }
@@ -290,18 +325,22 @@ export class PracticeRunner {
     if (!display || !this.validator) return;
 
     const vs = this.validator.getState();
+    const buf = vs.chunkBuffer || "";
+    const pos = Math.max(0, Math.min(vs.cursorPos ?? buf.length, buf.length));
+    const expected = vs.activeChunkText || "";
+
     let html = `<span class="endless-typed">${escapeHtml(vs.typed)}</span>`;
-    if (vs.chunkBuffer) {
-      const expected = vs.activeChunkText || "";
-      for (let i = 0; i < vs.chunkBuffer.length; i++) {
-        const ch = vs.chunkBuffer[i];
-        const ok = i < expected.length && ch === expected[i];
-        html += ok
-          ? `<span class="endless-typed">${escapeHtml(ch)}</span>`
-          : `<span class="endless-wrong-char">${escapeHtml(ch)}</span>`;
-      }
+    for (let i = 0; i < pos; i++) {
+      const ch = buf[i];
+      const ok = i < expected.length && ch === expected[i];
+      html += `<span class="${ok ? "endless-typed" : "endless-wrong-char"}" data-buf-idx="${i}">${escapeHtml(ch)}</span>`;
     }
     html += `<span class="endless-caret"></span>`;
+    for (let i = pos; i < buf.length; i++) {
+      const ch = buf[i];
+      const ok = i < expected.length && ch === expected[i];
+      html += `<span class="${ok ? "endless-typed" : "endless-wrong-char"}" data-buf-idx="${i}">${escapeHtml(ch)}</span>`;
+    }
 
     if (vs.showGhost && vs.ghostText) {
       html += `<span class="endless-ghost">${escapeHtml(vs.ghostText)}</span>`;

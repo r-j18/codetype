@@ -1,14 +1,12 @@
-// Forgiving Chunk Engine
-// - Free typing & Backspace within active chunkBuffer (mismatches shown in muted red)
-// - Damerau-Levenshtein editDist(a, b): 1-edit typos stay red with zero penalty
+// Forgiving Chunk Engine with Optional Per-Chunk `alts` and Free Mid-Buffer Cursor
+// - Free typing, Arrow/Home/End navigation, Backspace & Delete within active chunkBuffer
+// - Damerau-Levenshtein editDist(a, b) evaluated across primary + alt variants of active chunk
 // - Chunk Rescue triggers on:
-//     * editDist >= 2 on a wrong delimiter commit
-//     * editDist >= 3 mid-word drift
+//     * minNonSpaceDist >= 2 on a wrong delimiter commit (wrong for every variant)
+//     * minNonSpaceDist >= 3 mid-word drift from every variant
 //     * manual Tab
-// - On trigger: auto-clear chunkBuffer, reveal active chunk ghost, max 1 rescue/chunk
-// - Multiline Newline + Indent: when the next expected char is `\n`, pressing Space
-//   (or Enter) commits `\n` plus all leading indentation spaces on the next line,
-//   placing the cursor straight at the first non-space code character.
+// - Navigation keys & Delete never count as typos or trigger Chunk Rescue
+// - On trigger or commit: auto-clear chunkBuffer & reset cursorPos = 0
 
 import { resolveChunks, buildChunkSpans, getActiveChunk } from "../endless/chunker.js";
 
@@ -18,12 +16,6 @@ export const IGNORED_KEYS = new Set([
   "Alt",
   "Meta",
   "CapsLock",
-  "ArrowLeft",
-  "ArrowRight",
-  "ArrowUp",
-  "ArrowDown",
-  "Home",
-  "End",
   "PageUp",
   "PageDown",
   "Escape",
@@ -34,6 +26,33 @@ export const IGNORED_KEYS = new Set([
   "ContextMenu",
   "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"
 ]);
+
+export function lineStartOf(text, pos) {
+  if (pos <= 0) return 0;
+  const nl = text.lastIndexOf("\n", pos - 1);
+  return nl === -1 ? 0 : nl + 1;
+}
+
+export function lineEndOf(text, pos) {
+  const nl = text.indexOf("\n", pos);
+  return nl === -1 ? text.length : nl;
+}
+
+export function moveCursorVertical(text, pos, dir) {
+  const curStart = lineStartOf(text, pos);
+  const col = pos - curStart;
+  if (dir < 0) {
+    if (curStart === 0) return 0;
+    const prevEnd = curStart - 1;
+    const prevStart = lineStartOf(text, prevEnd);
+    return prevStart + Math.min(col, prevEnd - prevStart);
+  }
+  const curEnd = lineEndOf(text, pos);
+  if (curEnd >= text.length) return text.length;
+  const nextStart = curEnd + 1;
+  const nextEnd = lineEndOf(text, nextStart);
+  return nextStart + Math.min(col, nextEnd - nextStart);
+}
 
 const DELIMITERS = new Set([";", ")", "}", "]", ",", "\n", "("]);
 export const AUTO_FILL_TOKENS = [
@@ -61,17 +80,12 @@ export function editDist(a, b) {
     for (let j = 1; j <= m; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
       let val = Math.min(
-        dp[i - 1][j] + 1,       // deletion
-        dp[i][j - 1] + 1,       // insertion
-        dp[i - 1][j - 1] + cost // substitution
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
       );
-      if (
-        i > 1 &&
-        j > 1 &&
-        a[i - 1] === b[j - 2] &&
-        a[i - 2] === b[j - 1]
-      ) {
-        val = Math.min(val, dp[i - 2][j - 2] + 1); // transposition
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + 1);
       }
       dp[i][j] = val;
     }
@@ -79,18 +93,51 @@ export function editDist(a, b) {
   return dp[n][m];
 }
 
+function getChunkVariants(activeSpan, cursor, chunkAlts) {
+  const offset = cursor - activeSpan.start;
+  const primary = activeSpan.text.slice(offset);
+  const variants = [primary];
+  if (offset === 0 && Array.isArray(chunkAlts?.[activeSpan.index])) {
+    for (const alt of chunkAlts[activeSpan.index]) {
+      if (typeof alt === "string" && alt.length > 0 && !variants.includes(alt)) {
+        variants.push(alt);
+      }
+    }
+  }
+  return variants;
+}
+
+function pickBestVariant(variants, buffer) {
+  for (const v of variants) {
+    if (v.startsWith(buffer)) return v;
+  }
+  let best = variants[0];
+  let bestDist = Infinity;
+  for (const v of variants) {
+    const d = editDist(buffer, v.slice(0, buffer.length));
+    if (d < bestDist) {
+      bestDist = d;
+      best = v;
+    }
+  }
+  return best;
+}
+
 export function createValidator(target, explicitChunks = null, options = {}) {
   const chunks = resolveChunks(target, explicitChunks);
   const spans = buildChunkSpans(chunks);
   const initialSpan = getActiveChunk(spans, 0);
+  const chunkAlts = Array.isArray(options.chunkAlts) ? options.chunkAlts : null;
 
   const state = {
     target,
     chunks,
     spans,
-    cursor: 0, // exact index in `target` of next uncommitted character
-    typed: "", // exact prefix `target.slice(0, cursor)`
+    chunkAlts,
+    cursor: 0, // canonical index in `target`
+    typed: "", // actual accepted text displayed to the user
     chunkBuffer: "",
+    cursorPos: 0, // caret position within `chunkBuffer` (0..chunkBuffer.length)
     activeChunkIndex: initialSpan ? initialSpan.index : 0,
     totalStrikes: 0,
     showGhost: false,
@@ -108,9 +155,6 @@ export function createValidator(target, explicitChunks = null, options = {}) {
     }
   }
 
-  /**
-   * Commit `\n` plus any consecutive leading spaces on the next line.
-   */
   function commitNewlineAndIndent(fromIndex) {
     let nextCursor = fromIndex + 1;
     while (nextCursor < state.target.length && state.target[nextCursor] === " ") {
@@ -120,25 +164,23 @@ export function createValidator(target, explicitChunks = null, options = {}) {
     state.typed += committed;
     state.cursor = nextCursor;
     state.chunkBuffer = "";
+    state.cursorPos = 0;
     state.showGhost = false;
     syncActiveChunk();
     return committed;
   }
 
-  function matchAutoFillToken(pos) {
+  function matchAutoFillTokenIn(str, pos) {
     for (const tok of AUTO_FILL_TOKENS) {
-      if (state.target.startsWith(tok, pos)) {
-        return tok;
-      }
+      if (str.startsWith(tok, pos)) return tok;
     }
     return null;
   }
 
-  /**
-   * Space-triggered Smart Symbol Auto-Fill:
-   * Consumes contiguous symbol tokens, optionally chaining `\n + indent`
-   * or a single trailing `' '` after `,` or `;`.
-   */
+  function matchAutoFillToken(pos) {
+    return matchAutoFillTokenIn(state.target, pos);
+  }
+
   function commitSymbolAutoFill(fromIndex) {
     let pos = fromIndex;
     let lastTok = null;
@@ -148,17 +190,12 @@ export function createValidator(target, explicitChunks = null, options = {}) {
       lastTok = tok;
       pos += tok.length;
     }
-
     if (pos === fromIndex) return null;
 
-    // Chain 1: If the filled run lands directly on `\n`, commit `\n` + leading spaces
     if (pos < state.target.length && state.target[pos] === "\n") {
       pos += 1;
-      while (pos < state.target.length && state.target[pos] === " ") {
-        pos += 1;
-      }
+      while (pos < state.target.length && state.target[pos] === " ") pos += 1;
     } else if ((lastTok === "," || lastTok === ";") && state.target[pos] === " ") {
-      // Chain 2: Consume single post-punctuation space after `,` or `;`
       pos += 1;
     }
 
@@ -166,13 +203,73 @@ export function createValidator(target, explicitChunks = null, options = {}) {
     state.typed += committed;
     state.cursor = pos;
     state.chunkBuffer = "";
+    state.cursorPos = 0;
     state.showGhost = false;
     syncActiveChunk();
     return committed;
   }
 
+  function tryVariantSymbolAutoFill(variant, activeSpan) {
+    const startPos = state.chunkBuffer.length;
+    let pos = startPos;
+    let lastTok = null;
+    while (pos < variant.length) {
+      const tok = matchAutoFillTokenIn(variant, pos);
+      if (!tok) break;
+      lastTok = tok;
+      pos += tok.length;
+    }
+    if (pos === startPos) return null;
+
+    if ((lastTok === "," || lastTok === ";") && variant[pos] === " ") {
+      pos += 1;
+    }
+
+    const newBuf = variant.slice(0, pos);
+    if (newBuf === variant) {
+      state.typed += variant;
+      state.cursor = activeSpan.end;
+      state.chunkBuffer = "";
+      state.cursorPos = 0;
+      state.showGhost = false;
+      syncActiveChunk();
+      let extra = "";
+      if (!state.complete) {
+        if (state.target[state.cursor] === "\n") {
+          extra = commitNewlineAndIndent(state.cursor);
+        } else if ((lastTok === "," || lastTok === ";") && state.target[state.cursor] === " ") {
+          state.typed += " ";
+          state.cursor += 1;
+          extra = " ";
+          syncActiveChunk();
+        }
+      }
+      return {
+        action: "commit",
+        autoFlow: true,
+        symbolAutoFill: true,
+        acceptedAlt: true,
+        committed: variant + extra,
+        crossedChunk: true,
+        complete: state.complete
+      };
+    }
+
+    state.chunkBuffer = newBuf;
+    state.cursorPos = newBuf.length;
+    return {
+      action: "buffer",
+      autoFlow: true,
+      symbolAutoFill: true,
+      chunkBuffer: state.chunkBuffer,
+      cursorPos: state.cursorPos,
+      editDistance: 0
+    };
+  }
+
   function triggerRescue() {
     state.chunkBuffer = "";
+    state.cursorPos = 0;
     state.showGhost = true;
     state.wasRescued = true;
     if (!state.rescuedChunks.has(state.activeChunkIndex)) {
@@ -193,42 +290,77 @@ export function createValidator(target, explicitChunks = null, options = {}) {
       state.symbolAutoFill = Boolean(enabled);
     },
 
-    processKey(key) {
-      if (state.complete) {
-        return { action: "ignore", reason: "complete" };
-      }
+    setCursorPos(pos) {
+      const n = Number(pos);
+      if (!Number.isFinite(n)) return state.cursorPos;
+      state.cursorPos = Math.max(0, Math.min(state.chunkBuffer.length, Math.round(n)));
+      return state.cursorPos;
+    },
 
-      if (IGNORED_KEYS.has(key)) {
-        return { action: "ignore", reason: "modifier" };
-      }
+    processKey(key) {
+      if (state.complete) return { action: "ignore", reason: "complete" };
+      if (IGNORED_KEYS.has(key)) return { action: "ignore", reason: "modifier" };
 
       const activeSpan = getActiveChunk(state.spans, state.cursor);
-      if (!activeSpan) {
-        return { action: "ignore", reason: "no-chunk" };
+      if (!activeSpan) return { action: "ignore", reason: "no-chunk" };
+
+      // Navigation within active chunkBuffer (never counts as typo or triggers rescue)
+      if (key === "ArrowLeft") {
+        state.cursorPos = Math.max(0, state.cursorPos - 1);
+        return { action: "nav", cursorPos: state.cursorPos };
+      }
+      if (key === "ArrowRight") {
+        state.cursorPos = Math.min(state.chunkBuffer.length, state.cursorPos + 1);
+        return { action: "nav", cursorPos: state.cursorPos };
+      }
+      if (key === "ArrowUp") {
+        state.cursorPos = moveCursorVertical(state.chunkBuffer, state.cursorPos, -1);
+        return { action: "nav", cursorPos: state.cursorPos };
+      }
+      if (key === "ArrowDown") {
+        state.cursorPos = moveCursorVertical(state.chunkBuffer, state.cursorPos, 1);
+        return { action: "nav", cursorPos: state.cursorPos };
+      }
+      if (key === "Home") {
+        state.cursorPos = lineStartOf(state.chunkBuffer, state.cursorPos);
+        return { action: "nav", cursorPos: state.cursorPos };
+      }
+      if (key === "End") {
+        state.cursorPos = lineEndOf(state.chunkBuffer, state.cursorPos);
+        return { action: "nav", cursorPos: state.cursorPos };
       }
 
-      // Manual Tab triggers Chunk Rescue immediately
-      if (key === "Tab") {
-        return triggerRescue();
-      }
+      if (key === "Tab") return triggerRescue();
 
-      // Backspace edits only within active chunkBuffer
       if (key === "Backspace") {
-        if (state.chunkBuffer.length === 0) {
-          return { action: "ignore", reason: "empty-buffer" };
-        }
-        state.chunkBuffer = state.chunkBuffer.slice(0, -1);
-        return { action: "buffer", chunkBuffer: state.chunkBuffer };
+        if (state.cursorPos === 0) return { action: "ignore", reason: "start-of-buffer" };
+        state.chunkBuffer =
+          state.chunkBuffer.slice(0, state.cursorPos - 1) +
+          state.chunkBuffer.slice(state.cursorPos);
+        state.cursorPos -= 1;
+        return { action: "buffer", chunkBuffer: state.chunkBuffer, cursorPos: state.cursorPos };
       }
 
-      // Space or Enter triggers newline + leading indentation whenever the next expected char is `\n`
-      const expectedRemainder = activeSpan.text.slice(state.cursor - activeSpan.start);
+      if (key === "Delete") {
+        if (state.cursorPos >= state.chunkBuffer.length) {
+          return { action: "ignore", reason: "end-of-buffer" };
+        }
+        state.chunkBuffer =
+          state.chunkBuffer.slice(0, state.cursorPos) +
+          state.chunkBuffer.slice(state.cursorPos + 1);
+        return { action: "buffer", chunkBuffer: state.chunkBuffer, cursorPos: state.cursorPos };
+      }
+
+      const variants = getChunkVariants(activeSpan, state.cursor, state.chunkAlts);
+      const primaryRemainder = variants[0];
       const bufferAbsEnd = state.cursor + state.chunkBuffer.length;
       const nextChar = state.target[bufferAbsEnd];
-      const bufferMatchesPrefix =
+      const primaryMatchesPrefix =
         state.chunkBuffer === state.target.slice(state.cursor, bufferAbsEnd);
+      const atBufferEnd = state.cursorPos === state.chunkBuffer.length;
 
-      if (bufferMatchesPrefix && nextChar === "\n" && (key === " " || key === "Enter")) {
+      // Newline + indent (when canonical next char is `\n` and caret is at end of buffer)
+      if (atBufferEnd && primaryMatchesPrefix && nextChar === "\n" && (key === " " || key === "Enter")) {
         const committed = commitNewlineAndIndent(bufferAbsEnd);
         return {
           action: "commit",
@@ -239,13 +371,8 @@ export function createValidator(target, explicitChunks = null, options = {}) {
         };
       }
 
-      // Space-triggered Smart Symbol Auto-Fill (only when chunkBuffer has zero errors and nextChar !== ' ')
-      if (
-        key === " " &&
-        state.symbolAutoFill &&
-        bufferMatchesPrefix &&
-        nextChar !== " "
-      ) {
+      // Space-triggered Smart Symbol Auto-Fill on primary prefix (at end of buffer)
+      if (atBufferEnd && key === " " && state.symbolAutoFill && primaryMatchesPrefix && nextChar !== " ") {
         const committed = commitSymbolAutoFill(bufferAbsEnd);
         if (committed !== null) {
           return {
@@ -259,18 +386,23 @@ export function createValidator(target, explicitChunks = null, options = {}) {
         }
       }
 
-      if (key.length !== 1 && key !== "Enter") {
-        return { action: "ignore", reason: "non-char" };
-      }
+      if (key.length !== 1 && key !== "Enter") return { action: "ignore", reason: "non-char" };
 
       const ch = key === "Enter" ? "\n" : key;
-      state.chunkBuffer += ch;
+      state.chunkBuffer =
+        state.chunkBuffer.slice(0, state.cursorPos) +
+        ch +
+        state.chunkBuffer.slice(state.cursorPos);
+      state.cursorPos += 1;
 
-      // Exact remainder of active chunk -> commit cleanly (no double-indent!)
-      if (state.chunkBuffer === expectedRemainder) {
-        state.typed += expectedRemainder;
+      // Exact completion against primary OR any valid per-chunk alt
+      const exactVariant = variants.find((v) => state.chunkBuffer === v);
+      if (exactVariant !== undefined) {
+        const isAlt = exactVariant !== primaryRemainder;
+        state.typed += exactVariant;
         state.cursor = activeSpan.end;
         state.chunkBuffer = "";
+        state.cursorPos = 0;
         state.showGhost = false;
         syncActiveChunk();
         let autoCommitted = "";
@@ -282,81 +414,100 @@ export function createValidator(target, explicitChunks = null, options = {}) {
           action: "commit",
           autoFlow: Boolean(autoCommitted),
           symbolAutoFill: Boolean(autoCommitted),
-          committed: expectedRemainder + autoCommitted,
+          acceptedAlt: isAlt,
+          committed: exactVariant + autoCommitted,
           crossedChunk: true,
           complete: state.complete
         };
       }
 
-      // Compare buffer against expected prefix of active chunk remainder
-      // Spaces never trigger Chunk Rescue no matter how many are typed.
-      const expectedPrefix = expectedRemainder.slice(0, state.chunkBuffer.length);
-      const dist = editDist(state.chunkBuffer, expectedPrefix);
-      const nonSpaceDist = editDist(
-        state.chunkBuffer.replace(/ /g, ""),
-        expectedPrefix.replace(/ /g, "")
-      );
-      const expectedChar = expectedRemainder[state.chunkBuffer.length - 1];
-      const isWrongDelimiter = DELIMITERS.has(ch) && ch !== expectedChar;
+      // Compute minimum edit distance across primary + all alts (spaces never trigger rescue)
+      const bufNoSpace = state.chunkBuffer.replace(/ /g, "");
+      let minDist = Infinity;
+      let minNonSpaceDist = Infinity;
+      let expectedCharMatchesAny = false;
 
-      // Trigger Chunk Rescue on real mismatches (never on space keystrokes):
-      // - nonSpaceDist >= 2 on a wrong delimiter commit
-      // - nonSpaceDist >= 3 mid-word drift
-      if (ch !== " " && ((isWrongDelimiter && nonSpaceDist >= 2) || nonSpaceDist >= 3)) {
+      for (const v of variants) {
+        const prefix = v.slice(0, state.chunkBuffer.length);
+        const d = editDist(state.chunkBuffer, prefix);
+        if (d < minDist) minDist = d;
+        const ns = editDist(bufNoSpace, prefix.replace(/ /g, ""));
+        if (ns < minNonSpaceDist) minNonSpaceDist = ns;
+        if (v[state.cursorPos - 1] === ch) {
+          expectedCharMatchesAny = true;
+        }
+      }
+
+      const isWrongDelimiter = DELIMITERS.has(ch) && !expectedCharMatchesAny;
+      if (ch !== " " && ((isWrongDelimiter && minNonSpaceDist >= 2) || minNonSpaceDist >= 3)) {
         return triggerRescue();
       }
 
-      // Auto-fill: if the typed buffer matches the expected prefix with zero errors
-      // and the very next expected char starts a symbol token, fill the contiguous symbol run automatically.
-      const newBufferAbsEnd = state.cursor + state.chunkBuffer.length;
-      if (
-        state.symbolAutoFill &&
-        state.chunkBuffer === expectedPrefix &&
-        !state.complete &&
-        matchAutoFillToken(newBufferAbsEnd) !== null
-      ) {
-        const committed = commitSymbolAutoFill(newBufferAbsEnd);
-        if (committed !== null) {
-          return {
-            action: "commit",
-            autoFlow: true,
-            symbolAutoFill: true,
-            committed,
-            crossedChunk: true,
-            complete: state.complete
-          };
+      // Auto-fill contiguous symbol runs when typing at end of buffer and cleanly matching a prefix
+      if (state.symbolAutoFill && !state.complete && state.cursorPos === state.chunkBuffer.length) {
+        const primaryPrefix = primaryRemainder.slice(0, state.chunkBuffer.length);
+        if (state.chunkBuffer === primaryPrefix) {
+          const newAbsEnd = state.cursor + state.chunkBuffer.length;
+          if (matchAutoFillToken(newAbsEnd) !== null) {
+            const committed = commitSymbolAutoFill(newAbsEnd);
+            if (committed !== null) {
+              return {
+                action: "commit",
+                autoFlow: true,
+                symbolAutoFill: true,
+                committed,
+                crossedChunk: true,
+                complete: state.complete
+              };
+            }
+          }
+        } else {
+          const matchingAlt = variants.slice(1).find((v) => v.startsWith(state.chunkBuffer));
+          if (matchingAlt && matchAutoFillTokenIn(matchingAlt, state.chunkBuffer.length) !== null) {
+            const altFillRes = tryVariantSymbolAutoFill(matchingAlt, activeSpan);
+            if (altFillRes) return altFillRes;
+          }
         }
       }
 
       return {
         action: "buffer",
         chunkBuffer: state.chunkBuffer,
-        editDistance: dist
+        cursorPos: state.cursorPos,
+        editDistance: minDist
       };
     },
 
     getState() {
       const activeSpan = getActiveChunk(state.spans, state.cursor);
-      const expectedRemainder =
+      const variants =
         activeSpan && !state.complete
-          ? activeSpan.text.slice(state.cursor - activeSpan.start)
-          : "";
+          ? getChunkVariants(activeSpan, state.cursor, state.chunkAlts)
+          : [""];
+      const primaryRemainder = variants[0] || "";
+      const activeChunkText =
+        state.chunkBuffer.length > 0 && !state.showGhost
+          ? pickBestVariant(variants, state.chunkBuffer)
+          : primaryRemainder;
+
       const remainingGhost =
-        state.showGhost && expectedRemainder
-          ? expectedRemainder.slice(state.chunkBuffer.length)
+        state.showGhost && primaryRemainder
+          ? primaryRemainder.slice(state.chunkBuffer.length)
           : "";
 
       const bufferAbsEnd = state.cursor + state.chunkBuffer.length;
-      const bufferMatchesPrefix =
+      const primaryMatchesPrefix =
         state.chunkBuffer === state.target.slice(state.cursor, bufferAbsEnd);
 
       return {
         target: state.target,
         chunks: state.chunks,
+        chunkAlts: state.chunkAlts,
         cursor: bufferAbsEnd,
         typed: state.typed,
         chunkBuffer: state.chunkBuffer,
-        activeChunkText: expectedRemainder,
+        cursorPos: state.cursorPos,
+        activeChunkText,
         activeChunkIndex: state.activeChunkIndex,
         totalStrikes: state.totalStrikes,
         showGhost: state.showGhost,
@@ -366,7 +517,8 @@ export function createValidator(target, explicitChunks = null, options = {}) {
         complete: state.complete,
         waitingForNewline:
           !state.complete &&
-          bufferMatchesPrefix &&
+          state.cursorPos === state.chunkBuffer.length &&
+          primaryMatchesPrefix &&
           state.target[bufferAbsEnd] === "\n"
       };
     }

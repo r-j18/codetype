@@ -1,13 +1,38 @@
 // Parametric Blueprint Question Generator with Matched Slot Tuples,
-// Strict Chunk Integrity Assertion, and 8–10 Anti-Repeat Cooldown.
+// Strict Chunk Integrity Assertion, Optional `given` & Per-Chunk `alts`,
+// Shuffle Bag per (subtopic + tier) with No Back-to-Back Repeat Across Reshuffle,
+// and FIFO-20 `recentSignatures` Parameter Cooldown.
 
 import { POOLS } from "./pools.js";
-import { getRecentSignatures, recordSignature } from "../storage.js";
+import {
+  getRecentSignatures,
+  recordSignature,
+  getBlueprintBagState,
+  setBlueprintBagState
+} from "../storage.js";
 
 const TEMPLATE_RE = /\{\{([a-zA-Z0-9_]+)\}\}/g;
 
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function refillBag(bpIds, lastId) {
+  const fresh = shuffle(bpIds);
+  if (fresh.length > 1 && lastId && fresh[0] === lastId) {
+    const swapIdx = 1 + Math.floor(Math.random() * (fresh.length - 1));
+    [fresh[0], fresh[swapIdx]] = [fresh[swapIdx], fresh[0]];
+  }
+  return fresh;
 }
 
 /**
@@ -43,7 +68,6 @@ function getPoolArray(poolRef) {
  * Expand an inline `pool` definition:
  * - If it is an Array of objects: treat as MATCHED slot tuples (never Cartesian!).
  * - If it is a plain Object mapping keys -> Arrays: compute Cartesian product.
- *   (Only for independent value pools.)
  */
 function expandInlinePool(poolObj) {
   if (!poolObj) return [{ key: "default" }];
@@ -56,7 +80,6 @@ function expandInlinePool(poolObj) {
   if (typeof poolObj === "object") {
     const entries = Object.entries(poolObj);
     if (entries.length === 0) return [{ key: "default" }];
-    // Validate that every value is an array
     let combos = [{}];
     for (const [slotName, values] of entries) {
       if (!Array.isArray(values)) {
@@ -107,7 +130,6 @@ export function expandBlueprint(blueprint) {
     for (let fi = 0; fi < flips.length; fi++) {
       const flip = flips[fi];
       const flipKey = flip.key || flip.id || `f${fi}`;
-      // Merge slots; flip overrides bundle only if same key (excluding `key`)
       const { key: _bk, ...bundleSlots } = bundle;
       const { key: _fk, ...flipSlots } = flip;
       const vars = { ...bundleSlots, ...flipSlots };
@@ -126,16 +148,55 @@ export function expandBlueprint(blueprint) {
 
 /**
  * Materialize a candidate into a concrete question object and assert chunk integrity.
+ * Supports optional per-chunk `alts` via either:
+ *   - `blueprint.chunkAltsTpls`: parallel array of `string[] | null`
+ *   - object entries `{ text, alts }` inside `blueprint.chunkTpls`
  */
 export function materializeCandidate(candidate, meta = {}) {
   const { blueprint, bundleKey, flipKey, vars, signature } = candidate;
+  const givenSrc = blueprint.givenTpl ?? blueprint.given ?? "";
+  const given = givenSrc ? fillTemplate(givenSrc, vars).trim() : "";
   const prompt = fillTemplate(blueprint.promptTpl, vars);
-  const rawChunks = blueprint.chunkTpls.map((tpl) => fillTemplate(tpl, vars));
+
+  const rawChunks = [];
+  const rawAlts = [];
+  let hasAnyAlt = false;
+
+  for (let i = 0; i < blueprint.chunkTpls.length; i++) {
+    const entry = blueprint.chunkTpls[i];
+    const isObj = entry && typeof entry === "object" && typeof entry.text === "string";
+    const chunkText = fillTemplate(isObj ? entry.text : entry, vars);
+    rawChunks.push(chunkText);
+
+    const altTplList = isObj
+      ? entry.alts
+      : (Array.isArray(blueprint.chunkAltsTpls) ? blueprint.chunkAltsTpls[i] : null);
+
+    if (Array.isArray(altTplList) && altTplList.length > 0) {
+      const filled = [];
+      const seen = new Set([chunkText]);
+      for (const altTpl of altTplList) {
+        const altStr = fillTemplate(altTpl, vars);
+        if (!seen.has(altStr)) {
+          seen.add(altStr);
+          filled.push(altStr);
+        }
+      }
+      if (filled.length > 0) {
+        hasAnyAlt = true;
+        rawAlts.push(filled);
+      } else {
+        rawAlts.push(null);
+      }
+    } else {
+      rawAlts.push(null);
+    }
+  }
+
   const target = blueprint.targetTpl
     ? fillTemplate(blueprint.targetTpl, vars)
     : rawChunks.join("");
 
-  // Mandatory integrity invariant
   if (rawChunks.join("") !== target) {
     throw new Error(
       `Chunk integrity violation for signature "${signature}": ` +
@@ -143,7 +204,7 @@ export function materializeCandidate(candidate, meta = {}) {
     );
   }
 
-  return {
+  const question = {
     id: `${signature}-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     signature,
     blueprintId: blueprint.id,
@@ -153,18 +214,39 @@ export function materializeCandidate(candidate, meta = {}) {
     subtopicId: meta.subtopicId || blueprint.subtopicId || "",
     tier: blueprint.tier || 1,
     isBoss: Boolean(blueprint.isBoss || meta.isBoss),
+    given,
     prompt,
     target,
     chunks: rawChunks
   };
+  if (hasAnyAlt) {
+    question.chunkAlts = rawAlts;
+  }
+  return question;
+}
+
+function pickCandidateForBlueprint(bp, blockedSigSet, sigRecency) {
+  const candidates = expandBlueprint(bp);
+  const fresh = candidates.filter((c) => !blockedSigSet.has(c.signature));
+  if (fresh.length > 0) {
+    return pickRandom(fresh);
+  }
+  const sorted = [...candidates].sort((a, b) => {
+    const idxA = sigRecency.has(a.signature) ? sigRecency.get(a.signature) : -1;
+    const idxB = sigRecency.has(b.signature) ? sigRecency.get(b.signature) : -1;
+    return idxA - idxB;
+  });
+  return sorted[0];
 }
 
 /**
- * Select a question from an array of blueprints while enforcing:
+ * Select a question from an array of blueprints using:
  * 1. Optional target tier preference (falls back to nearest available tier)
- * 2. Per-subtopic 8–10 question anti-repeat cooldown via `recentSignatures`
- * 3. Preference for a different `blueprintId` or `flipKey` vs the immediately preceding signature
- * 4. Deadlock-free fallback to the least-recently-seen signature when pool < cooldown window
+ * 2. Persistent shuffle bag per `(subtopicId, tier)`:
+ *    every blueprint in the tier is drawn once in random order, then reshuffled
+ *    with a guaranteed no-back-to-back repeat across the reshuffle boundary.
+ * 3. Per-subtopic `recentSignatures` FIFO cooldown (cap = 20) for parameter selection,
+ *    with LRU fallback only if every combo of the drawn blueprint is in cooldown.
  */
 export function generateFromBlueprints(blueprints, options = {}) {
   const {
@@ -172,6 +254,7 @@ export function generateFromBlueprints(blueprints, options = {}) {
     subtopicId = "",
     preferredTier = null,
     excludeSignatures = [],
+    excludeBlueprintIds = [],
     record = true,
     isBoss = false
   } = options;
@@ -180,14 +263,14 @@ export function generateFromBlueprints(blueprints, options = {}) {
     throw new Error(`No blueprints available for subtopic "${subtopicId}"`);
   }
 
-  // Filter by preferred tier if any blueprint matches; otherwise use all
   let poolBlueprints = blueprints;
+  let effectiveTier = "all";
   if (preferredTier !== null) {
     const exactTier = blueprints.filter((b) => (b.tier || 1) === preferredTier);
     if (exactTier.length > 0) {
       poolBlueprints = exactTier;
+      effectiveTier = String(preferredTier);
     } else {
-      // Closest tier fallback
       const sorted = [...blueprints].sort(
         (a, b) =>
           Math.abs((a.tier || 1) - preferredTier) -
@@ -197,56 +280,71 @@ export function generateFromBlueprints(blueprints, options = {}) {
       poolBlueprints = sorted.filter(
         (b) => Math.abs((b.tier || 1) - preferredTier) === bestDist
       );
+      effectiveTier = String(poolBlueprints[0].tier || 1);
     }
   }
 
-  const allCandidates = blueprints.flatMap((bp) => expandBlueprint(bp));
-  const tierCandidates = poolBlueprints.flatMap((bp) => expandBlueprint(bp));
+  const bpById = new Map(poolBlueprints.map((b) => [b.id, b]));
+  const validBpIds = poolBlueprints.map((b) => b.id);
+  const excludeBpSet = new Set(excludeBlueprintIds);
 
-  const persistedRecent = subtopicId ? getRecentSignatures(subtopicId) : [];
-  const blockedList = [...persistedRecent, ...excludeSignatures];
-  const blockedSet = new Set(blockedList);
+  const bagKey = subtopicId && !isBoss ? `${subtopicId}|T${effectiveTier}` : "";
+  const stored = bagKey ? getBlueprintBagState(bagKey) : { bag: [], lastId: null };
+  let bag = stored.bag.filter((id) => bpById.has(id));
+  const lastId = stored.lastId;
 
-  const lastSig = persistedRecent.length > 0
-    ? persistedRecent[persistedRecent.length - 1]
-    : null;
-  const lastParts = lastSig ? lastSig.split("|") : null;
-  const lastBpId = lastParts ? lastParts[0] : null;
-  const lastFlipKey = lastParts ? lastParts[2] : null;
-
-  // 1. Fresh candidates inside preferred tier
-  let available = tierCandidates.filter((c) => !blockedSet.has(c.signature));
-
-  // 2. If preferred tier exhausted, widen to all tiers of this subtopic
-  if (available.length === 0) {
-    available = allCandidates.filter((c) => !blockedSet.has(c.signature));
+  if (bag.length === 0) {
+    bag = refillBag(validBpIds, lastId);
   }
 
-  let chosen;
-  if (available.length > 0) {
-    // Prefer different blueprint or flip over immediately preceding question
-    const varied = lastBpId
-      ? available.filter((c) => c.blueprint.id !== lastBpId || c.flipKey !== lastFlipKey)
-      : available;
-    chosen = pickRandom(varied.length > 0 ? varied : available);
-  } else {
-    // 3. Combinatorial pool smaller than cooldown window:
-    //    pick least-recently-seen signature so generation never deadlocks.
-    const recencyIndex = new Map();
-    blockedList.forEach((sig, idx) => recencyIndex.set(sig, idx));
-
-    const sortedByAge = [...allCandidates].sort((a, b) => {
-      const idxA = recencyIndex.has(a.signature) ? recencyIndex.get(a.signature) : -1;
-      const idxB = recencyIndex.has(b.signature) ? recencyIndex.get(b.signature) : -1;
-      return idxA - idxB;
-    });
-    chosen = sortedByAge[0];
+  // Pick the first id in the bag not excluded (keeps excluded ids in the bag for later draws)
+  let pickIdx = bag.findIndex((id) => !excludeBpSet.has(id));
+  if (pickIdx === -1) {
+    const fresh = refillBag(validBpIds, lastId);
+    const nonExcludedIdx = fresh.findIndex((id) => !excludeBpSet.has(id));
+    if (nonExcludedIdx !== -1) {
+      bag = fresh;
+      pickIdx = nonExcludedIdx;
+    } else {
+      pickIdx = 0;
+    }
   }
 
+  // Extra safety against immediate repeat when > 1 blueprint exists
+  if (validBpIds.length > 1 && bag[pickIdx] === lastId) {
+    const altIdx = bag.findIndex((id, idx) => idx !== pickIdx && id !== lastId && !excludeBpSet.has(id));
+    if (altIdx !== -1) {
+      [bag[pickIdx], bag[altIdx]] = [bag[altIdx], bag[pickIdx]];
+    } else {
+      const otherIds = validBpIds.filter((id) => id !== lastId && !excludeBpSet.has(id));
+      if (otherIds.length > 0) {
+        const chosenId = pickRandom(otherIds);
+        bag.splice(pickIdx, 1);
+        const existingOther = bag.indexOf(chosenId);
+        if (existingOther !== -1) bag.splice(existingOther, 1);
+        bag.unshift(chosenId);
+        pickIdx = 0;
+      }
+    }
+  }
+
+  const [chosenBpId] = bag.splice(pickIdx, 1);
+  const chosenBp = bpById.get(chosenBpId) || poolBlueprints[0];
+
+  const persistedRecentSigs = subtopicId ? getRecentSignatures(subtopicId) : [];
+  const blockedSigList = [...persistedRecentSigs, ...excludeSignatures];
+  const blockedSigSet = new Set(blockedSigList);
+  const sigRecency = new Map();
+  blockedSigList.forEach((sig, idx) => sigRecency.set(sig, idx));
+
+  const chosen = pickCandidateForBlueprint(chosenBp, blockedSigSet, sigRecency);
   const question = materializeCandidate(chosen, { topicId, subtopicId, isBoss });
 
   if (record && subtopicId) {
     recordSignature(subtopicId, question.signature);
+    if (bagKey) {
+      setBlueprintBagState(bagKey, { bag, lastId: chosenBp.id });
+    }
   }
 
   return question;
@@ -268,13 +366,16 @@ export function generateQuestion(subtopic, options = {}) {
  */
 export function generateBatch(subtopic, count = 3, options = {}) {
   const results = [];
-  const usedInBatch = [];
+  const usedSigs = [];
+  const usedBps = [];
   for (let i = 0; i < count; i++) {
     const q = generateQuestion(subtopic, {
       ...options,
-      excludeSignatures: [...(options.excludeSignatures || []), ...usedInBatch]
+      excludeSignatures: [...(options.excludeSignatures || []), ...usedSigs],
+      excludeBlueprintIds: [...(options.excludeBlueprintIds || []), ...usedBps]
     });
-    usedInBatch.push(q.signature);
+    usedSigs.push(q.signature);
+    usedBps.push(q.blueprintId);
     results.push(q);
   }
   return results;
@@ -291,15 +392,20 @@ export function cloneExactQuestion(attempt) {
   if (chunks.join("") !== target) {
     throw new Error(`Reattempt chunk integrity violation for "${attempt.signature}"`);
   }
-  return {
+  const cloned = {
     id: attempt.id || `reattempt-${Date.now()}`,
     signature: attempt.signature || "",
     topicId: attempt.topicId || "",
     subtopicId: attempt.subtopicId || "",
     tier: attempt.tier || 1,
     isBoss: Boolean(attempt.isBoss),
+    given: attempt.given || "",
     prompt: attempt.prompt,
     target,
     chunks
   };
+  if (Array.isArray(attempt.chunkAlts)) {
+    cloned.chunkAlts = attempt.chunkAlts.map((a) => (Array.isArray(a) ? [...a] : null));
+  }
+  return cloned;
 }

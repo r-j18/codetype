@@ -2,7 +2,8 @@
 
 export const STORAGE_KEY = "codetype_state_v2";
 export const SCHEMA_VERSION = 2;
-export const MAX_RECENT_SIGNATURES = 10;
+export const MAX_RECENT_SIGNATURES = 20;
+export const MAX_RECENT_BLUEPRINT_IDS = 12;
 export const DEFAULT_SUBTOPIC_RATING = 30;
 
 const VALID_VIEWS = new Set(["endless", "blitz", "library", "stats"]);
@@ -87,6 +88,9 @@ export function createDefaultState() {
     },
     subtopicRatings: {},
     recentSignatures: {},
+    recentBlueprintIds: {},
+    blueprintBags: {},
+    lastBlueprintByTier: {},
     blitz: {
       pb: { tpm: 0, wpm: 0 },
       selectedTopics: ["all"]
@@ -120,6 +124,8 @@ function normalizeState(raw) {
 
   const merged = {
     version: SCHEMA_VERSION,
+    updatedAt: Number(raw.updatedAt) || 0,
+    ownerUid: raw.ownerUid || null,
     activeView: VALID_VIEWS.has(raw.activeView) ? raw.activeView : def.activeView,
     endless: {
       ...def.endless,
@@ -136,6 +142,30 @@ function normalizeState(raw) {
               k,
               Array.isArray(v) ? v.slice(-MAX_RECENT_SIGNATURES) : []
             ])
+          )
+        : {},
+    recentBlueprintIds:
+      raw.recentBlueprintIds && typeof raw.recentBlueprintIds === "object"
+        ? Object.fromEntries(
+            Object.entries(raw.recentBlueprintIds).map(([k, v]) => [
+              k,
+              Array.isArray(v) ? v.slice(-MAX_RECENT_BLUEPRINT_IDS) : []
+            ])
+          )
+        : {},
+    blueprintBags:
+      raw.blueprintBags && typeof raw.blueprintBags === "object"
+        ? Object.fromEntries(
+            Object.entries(raw.blueprintBags).map(([k, v]) => [
+              k,
+              Array.isArray(v) ? v.filter((x) => typeof x === "string") : []
+            ])
+          )
+        : {},
+    lastBlueprintByTier:
+      raw.lastBlueprintByTier && typeof raw.lastBlueprintByTier === "object"
+        ? Object.fromEntries(
+            Object.entries(raw.lastBlueprintByTier).filter(([, v]) => typeof v === "string")
           )
         : {},
     blitz: {
@@ -284,13 +314,39 @@ export function recordSignature(subtopicId, signature) {
   const existing = Array.isArray(s.recentSignatures[subtopicId])
     ? s.recentSignatures[subtopicId]
     : [];
-  // Keep sliding queue of most recent MAX_RECENT_SIGNATURES (10) unique-ordered entries
+  // Keep sliding queue of most recent MAX_RECENT_SIGNATURES (20) unique-ordered entries
   const filtered = existing.filter((sig) => sig !== signature);
   filtered.push(signature);
   if (filtered.length > MAX_RECENT_SIGNATURES) {
     filtered.splice(0, filtered.length - MAX_RECENT_SIGNATURES);
   }
   s.recentSignatures[subtopicId] = filtered;
+  saveState(s);
+  return [...filtered];
+}
+
+export function getRecentBlueprintIds(subtopicId) {
+  const s = getState();
+  const list = s.recentBlueprintIds?.[subtopicId];
+  return Array.isArray(list) ? [...list] : [];
+}
+
+export function recordBlueprintId(subtopicId, blueprintId, cap = MAX_RECENT_BLUEPRINT_IDS) {
+  if (!subtopicId || !blueprintId) return [];
+  const s = getState();
+  if (!s.recentBlueprintIds || typeof s.recentBlueprintIds !== "object") {
+    s.recentBlueprintIds = {};
+  }
+  const limit = Math.max(1, Number(cap) || MAX_RECENT_BLUEPRINT_IDS);
+  const existing = Array.isArray(s.recentBlueprintIds[subtopicId])
+    ? s.recentBlueprintIds[subtopicId]
+    : [];
+  const filtered = existing.filter((id) => id !== blueprintId);
+  filtered.push(blueprintId);
+  if (filtered.length > limit) {
+    filtered.splice(0, filtered.length - limit);
+  }
+  s.recentBlueprintIds[subtopicId] = filtered;
   saveState(s);
   return [...filtered];
 }
@@ -348,6 +404,28 @@ export function saveBlitzPB(tpm, wpm) {
   return false;
 }
 
+export function getBlueprintBagState(bagKey) {
+  const s = getState();
+  const bag = s.blueprintBags?.[bagKey];
+  const lastId = s.lastBlueprintByTier?.[bagKey] || null;
+  return {
+    bag: Array.isArray(bag) ? [...bag] : [],
+    lastId
+  };
+}
+
+export function setBlueprintBagState(bagKey, { bag, lastId }) {
+  if (!bagKey) return;
+  const s = getState();
+  if (!s.blueprintBags || typeof s.blueprintBags !== "object") s.blueprintBags = {};
+  if (!s.lastBlueprintByTier || typeof s.lastBlueprintByTier !== "object") s.lastBlueprintByTier = {};
+  s.blueprintBags[bagKey] = Array.isArray(bag) ? [...bag] : [];
+  if (typeof lastId === "string" && lastId.length > 0) {
+    s.lastBlueprintByTier[bagKey] = lastId;
+  }
+  saveState(s);
+}
+
 export function logAttempt(entry) {
   const s = getState();
   const mode = VALID_MODES.has(entry.mode) ? entry.mode : "endless";
@@ -361,9 +439,13 @@ export function logAttempt(entry) {
     topicId: entry.topicId || "",
     subtopicId: entry.subtopicId || "",
     signature: entry.signature || "",
+    given: entry.given || "",
     prompt: entry.prompt || "",
     target: entry.target || "",
     chunks: Array.isArray(entry.chunks) ? [...entry.chunks] : [entry.target || ""],
+    chunkAlts: Array.isArray(entry.chunkAlts)
+      ? entry.chunkAlts.map((a) => (Array.isArray(a) ? [...a] : null))
+      : null,
     outcome: entry.outcome || "blind", // "blind" | "rescued" | "skipped"
     strikes: Math.max(0, Number(entry.strikes) || 0),
     durationMs: Math.max(0, Math.round(Number(entry.durationMs) || 0)),

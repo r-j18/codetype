@@ -22,7 +22,7 @@ import {
 } from "../storage.js";
 import { createValidator } from "./inputValidator.js";
 import { sound } from "../audio.js";
-import { animateModalClose, prefersReducedMotion, showToast } from "../ui/transitions.js";
+import { animateModalClose, buildPauseModalMarkup, prefersReducedMotion, resolveClickCursorPos, showToast } from "../ui/transitions.js";
 import { applyTaskRR } from "../core/rankEngine.js";
 import { createTaskTimer } from "../core/taskTimer.js";
 import { MobileSymbolBar, isSymbolAutoFillEnabled } from "../core/mobileInput.js";
@@ -160,6 +160,7 @@ export class EndlessEngine {
     this.paused = false;
     this.pausedAtMs = 0;
     this.fcFrozen = false;
+    this.entryGatePending = true;
     this.suppressSpaceUntilKeyup = false;
     this.transitioning = false;
   }
@@ -213,24 +214,18 @@ export class EndlessEngine {
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "Endless Mode Paused");
     const canShowFlashcard = Boolean(this.fcSubtopic || (this.currentSubtopicId && getSubtopicById(this.currentSubtopicId)));
-    overlay.innerHTML = `
-      <div class="endless-pause-card">
-        <div>
-          <p class="endless-pause-eyebrow">ENDLESS MODE</p>
-          <h2 class="endless-pause-title">Paused</h2>
-          <p class="endless-pause-sub">${cleared}/${TOPICS.length} topics cleared · streak ${e.blindStreak || 0}</p>
-        </div>
-        <div class="endless-pause-actions">
-          <button class="btn-secondary" id="endless-pause-resume">Resume (Esc)</button>
-          ${canShowFlashcard ? `<button class="btn-secondary" id="endless-pause-flashcard">Show Flashcard</button>` : ""}
-          ${this.currentTopicId ? `<button class="btn-secondary" id="endless-pause-restart">Restart Topic</button>` : ""}
-          <button class="btn-secondary" data-pause-nav="home">Home</button>
-          <button class="btn-secondary" data-pause-nav="blitz">Blitz</button>
-          <button class="btn-secondary" data-pause-nav="library">Library</button>
-          <button class="btn-secondary" data-pause-nav="stats">Stats</button>
-        </div>
-      </div>
-    `;
+    const actionsHtml = [
+      `<button class="btn-secondary pause-resume-btn" id="endless-pause-resume">Resume (Esc)</button>`,
+      canShowFlashcard ? `<button class="btn-secondary" id="endless-pause-flashcard">Show Flashcard</button>` : "",
+      this.currentTopicId ? `<button class="btn-secondary" id="endless-pause-restart">Restart Topic</button>` : ""
+    ].filter(Boolean).join("");
+    overlay.innerHTML = buildPauseModalMarkup({
+      eyebrow: "ENDLESS MODE",
+      subtitle: `${cleared}/${TOPICS.length} topics cleared · streak ${e.blindStreak || 0}`,
+      switchTarget: "blitz",
+      switchLabel: "Blitz",
+      actionsHtml
+    });
 
     overlay.querySelector("#endless-pause-resume")?.addEventListener("click", () => this.resume());
     overlay.querySelector("#endless-pause-flashcard")?.addEventListener("click", () => {
@@ -340,8 +335,14 @@ export class EndlessEngine {
     let changed = false;
 
     for (const bandKey of ["1", "2"]) {
-      if (!Array.isArray(bandOrder[bandKey]) || bandOrder[bandKey].length === 0) {
-        bandOrder[bandKey] = shuffle(BANDS[bandKey]);
+      const validIds = BANDS[bandKey] || [];
+      const validSet = new Set(validIds);
+      const prevOrder = Array.isArray(bandOrder[bandKey]) ? bandOrder[bandKey] : [];
+      const kept = prevOrder.filter((id) => validSet.has(id));
+      const keptSet = new Set(kept);
+      const missing = validIds.filter((id) => !keptSet.has(id));
+      if (kept.length !== prevOrder.length || missing.length > 0 || prevOrder.length === 0) {
+        bandOrder[bandKey] = [...kept, ...shuffle(missing)];
         changed = true;
       }
     }
@@ -349,6 +350,7 @@ export class EndlessEngine {
     let currentBand = e.currentBand || 1;
     let currentTopicId = e.currentTopicId;
     const completed = new Set(e.completedTopicIds || []);
+    let resetPhase = false;
 
     if (!this.manualTopicId && (!currentTopicId || completed.has(currentTopicId) || !getTopicById(currentTopicId))) {
       let found = null;
@@ -362,6 +364,7 @@ export class EndlessEngine {
         }
       }
       currentTopicId = found;
+      resetPhase = true;
       changed = true;
     }
 
@@ -370,7 +373,8 @@ export class EndlessEngine {
         bandOrder,
         currentBand,
         currentTopicId,
-        currentPhase: currentTopicId ? (e.currentPhase || "LEARN") : "TOPIC_COMPLETE"
+        currentPhase: currentTopicId ? (resetPhase ? "LEARN" : (e.currentPhase || "LEARN")) : "TOPIC_COMPLETE",
+        ...(resetPhase ? { phaseIndex: 0 } : {})
       });
     }
 
@@ -538,6 +542,11 @@ export class EndlessEngine {
 
       const subId = queue[0];
       const sub = getSubtopicById(subId);
+      if (!sub) {
+        updateEndlessState({ remediationQueue: queue.slice(1) });
+        this._advance();
+        return;
+      }
       const rating = getSubtopicRating(subId);
 
       // Mastery drop trigger: show flashcard if it was skipped earlier and rating dropped below 75
@@ -708,7 +717,8 @@ export class EndlessEngine {
     if (!preserveState) {
       this.currentTaskRRBlocked = false;
       this.validator = createValidator(task.target, task.chunks, {
-        symbolAutoFill: isSymbolAutoFillEnabled()
+        symbolAutoFill: isSymbolAutoFillEnabled(),
+        chunkAlts: task.chunkAlts || null
       });
       this.taskStartMs = performance.now();
     }
@@ -809,9 +819,11 @@ export class EndlessEngine {
       topicId: this.currentTopicId,
       subtopicId: subId,
       signature: this.currentTask.signature,
+      given: this.currentTask.given || "",
       prompt: this.currentTask.prompt,
       target: this.currentTask.target,
       chunks: this.currentTask.chunks,
+      chunkAlts: this.currentTask.chunkAlts || null,
       outcome,
       strikes: vState.totalStrikes,
       durationMs,
@@ -977,7 +989,8 @@ export class EndlessEngine {
       return;
     }
 
-    if (e.key === " " || e.key === "Tab" || e.key === "Enter") {
+    const NAV_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
+    if (e.key === " " || e.key === "Tab" || e.key === "Enter" || NAV_KEYS.has(e.key)) {
       e.preventDefault();
     }
 
@@ -986,8 +999,8 @@ export class EndlessEngine {
       return;
     }
 
-    // Prevent default for printable chars & Backspace so the hidden textarea doesn't double-fire `input`
-    if (e.key.length === 1 || e.key === "Backspace") {
+    // Prevent default for printable chars, Backspace & Delete so the hidden textarea doesn't double-fire `input`
+    if (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete") {
       e.preventDefault();
     }
 
@@ -998,6 +1011,11 @@ export class EndlessEngine {
     if (!this.validator) return;
     const result = this.validator.processKey(key);
     if (result.action === "ignore") return;
+
+    if (result.action === "nav") {
+      this._updateCodeDisplay();
+      return;
+    }
 
     if (result.action === "commit" || result.action === "buffer") {
       sound.tick();
@@ -1202,11 +1220,16 @@ export class EndlessEngine {
     const sub = getSubtopicById(this.currentSubtopicId);
     const rating = getSubtopicRating(this.currentSubtopicId);
     const deltaHtml = this._renderLastDelta();
+    const given = (this.currentTask.given || "").trim();
+    const givenHtml = given
+      ? `<p class="task-given"><span class="task-given-label">Given:</span><code>${escapeHtml(given)}</code></p>`
+      : "";
 
     this.root.innerHTML = `
       <div class="endless-container">
         ${this._renderMetaStrip(topic, sub, rating)}
         <div class="endless-task-stage">
+          ${givenHtml}
           <h1 class="endless-prompt">${escapeHtml(this.currentTask.prompt)}</h1>
 
           <div class="endless-code-box" id="endless-code-box" tabindex="-1">
@@ -1296,7 +1319,22 @@ export class EndlessEngine {
           this.symbolBar?.syncPositionSoon(codeBox);
         }
       });
-      codeBox.addEventListener("click", () => mobileInput.focus({ preventScroll: true }));
+      codeBox.addEventListener("click", (ev) => {
+        if (this.validator) {
+          const displayEl = this.root.querySelector("#endless-code-display");
+          const vs = this.validator.getState();
+          const nextPos = resolveClickCursorPos(
+            displayEl,
+            "data-buf-idx",
+            ev.clientX,
+            ev.clientY,
+            (vs.chunkBuffer || "").length
+          );
+          this.validator.setCursorPos(nextPos);
+          this._updateCodeDisplay();
+        }
+        mobileInput.focus({ preventScroll: true });
+      });
       if (focusOverlay) {
         focusOverlay.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -1324,18 +1362,22 @@ export class EndlessEngine {
     if (!display || !this.validator) return;
 
     const vs = this.validator.getState();
+    const buf = vs.chunkBuffer || "";
+    const pos = Math.max(0, Math.min(vs.cursorPos ?? buf.length, buf.length));
+    const expected = vs.activeChunkText || "";
+
     let html = `<span class="endless-typed">${escapeHtml(vs.typed)}</span>`;
-    if (vs.chunkBuffer) {
-      const expected = vs.activeChunkText || "";
-      for (let i = 0; i < vs.chunkBuffer.length; i++) {
-        const ch = vs.chunkBuffer[i];
-        const ok = i < expected.length && ch === expected[i];
-        html += ok
-          ? `<span class="endless-typed">${escapeHtml(ch)}</span>`
-          : `<span class="endless-wrong-char">${escapeHtml(ch)}</span>`;
-      }
+    for (let i = 0; i < pos; i++) {
+      const ch = buf[i];
+      const ok = i < expected.length && ch === expected[i];
+      html += `<span class="${ok ? "endless-typed" : "endless-wrong-char"}" data-buf-idx="${i}">${escapeHtml(ch)}</span>`;
     }
     html += `<span class="endless-caret"></span>`;
+    for (let i = pos; i < buf.length; i++) {
+      const ch = buf[i];
+      const ok = i < expected.length && ch === expected[i];
+      html += `<span class="${ok ? "endless-typed" : "endless-wrong-char"}" data-buf-idx="${i}">${escapeHtml(ch)}</span>`;
+    }
 
     if (vs.showGhost && vs.ghostText) {
       html += `<span class="endless-ghost">${escapeHtml(vs.ghostText)}</span>`;

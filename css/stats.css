@@ -8,24 +8,26 @@
   padding: 0;
 }
 
-/* 3-Column Root Dashboard: 3 Left Topics | Center Stats | 2 Right Topics */
+/* 3-Column Root Dashboard: 5 Left Topics (Band 1) | Center Stats | 5 Right Topics (Band 2) */
 .stats-dashboard {
   display: grid;
-  grid-template-columns: 1fr 1.6fr 1fr;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
 
 .stats-col-side {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
+  min-width: 0;
 }
 
 .stats-col-center {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .stats-col-label {
@@ -75,9 +77,49 @@
   white-space: nowrap;
 }
 
-@media (max-width: 860px) {
+.stats-topic-compact {
+  padding: 9px 12px;
+  gap: 4px;
+}
+
+.stats-topic-compact .stats-topic-main {
+  gap: 4px;
+}
+
+.stats-topic-compact .rating-bar-track {
+  height: 5px;
+}
+
+.stats-topic-title {
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+
+.stats-topic-foot {
+  margin-top: 1px;
+  font-size: 0.7rem;
+}
+
+@media (max-width: 1024px) {
+  .stats-dashboard {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+  .stats-col-center {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+}
+
+@media (max-width: 680px) {
   .stats-dashboard {
     grid-template-columns: 1fr;
+  }
+  .stats-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .time-stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   }
 }
 
@@ -548,7 +590,7 @@
   color: var(--text-sub);
 }
 
-/* Time Stats by Bucket — 5 in 1 compact row */
+/* Time Stats by Bucket — 5 in 1 compact row on desktop/tablet, wraps on phone */
 .time-stats-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

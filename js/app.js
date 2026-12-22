@@ -88,6 +88,8 @@ const blitzEngine = new BlitzEngine({
   taskCategory: document.getElementById("task-category"),
   revisionModePill: document.getElementById("revision-mode-pill"),
   taskPb: document.getElementById("task-pb"),
+  taskGiven: document.getElementById("task-given"),
+  taskGivenText: document.getElementById("task-given-text"),
   taskPrompt: document.getElementById("task-prompt"),
   hintBanner: document.getElementById("hint-banner"),
   hintText: document.getElementById("hint-text"),
@@ -303,8 +305,8 @@ function switchView(view, options = {}) {
     if (prevView !== null) animateDirectionalEnter(el.homeView, "left", "view");
   } else if (view === "endless") {
     el.brandBadge.textContent = "ENDLESS";
-    endlessEngine.activate();
     if (prevView !== null) endlessEngine.restartTopic();
+    endlessEngine.activate();
     if (prevView !== null) animateDirectionalEnter(el.endlessView, direction, "view");
   } else if (view === "blitz") {
     el.brandBadge.textContent = blitzEngine.mode === "infinite" ? "INFINITE" : "DSA BLITZ";

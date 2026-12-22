@@ -1,5 +1,5 @@
-// Topic 5: Strings (Band 2 — Patterns & Strings)
-// 4 subtopics: Core Ops, Chars & Conversions, Two-Pointer Strings, Char Frequency & Words
+// Topic 5: Strings (Band 2 — Patterns & Structures)
+// 4 subtopics x 9 blueprints (3 T1 / 3 T2 / 3 T3), 4 Light Bosses (2-3 lines), 4 Hard Bosses (5-7 lines)
 
 export const TOPIC_05_STRINGS = {
   id: "05_strings",
@@ -7,7 +7,7 @@ export const TOPIC_05_STRINGS = {
   title: "Strings",
   shortTitle: "Strings",
   band: 2,
-  order: 5,
+  order: 7,
   subtopics: [
     {
       id: "str-core-ops",
@@ -15,33 +15,64 @@ export const TOPIC_05_STRINGS = {
       title: "Core Ops",
       flashcard: {
         syntax: "s.push_back(c); | s.substr(i, len); | if (s.find(t) != string::npos)",
-        gotcha: "substr(pos, len) takes LENGTH as its second argument, NOT end index!",
-        useCase: "Building strings in O(1) amortized, slicing, substring search."
+        gotcha: "substr(pos, len) takes LENGTH as its second argument, NOT the end index!",
+        useCase: "O(1) amortized string building, slicing, and substring search."
       },
       blueprints: [
         {
           id: "str-empty",
           subtopicId: "str-core-ops",
           tier: 1,
-          pool: { s: ["s", "ans", "res"], ok: ["ok", "empty"] },
-          promptTpl: "Check if string {{s}} is empty into bool {{ok}}.",
+          pool: { s: ["s", "ans", "res", "word"], ok: ["ok", "isEmpty"] },
+          givenTpl: "string {{s}}",
+          promptTpl: "Declare bool {{ok}} storing whether string {{s}} is empty (use .empty()).",
           chunkTpls: ["bool {{ok}} = ", "{{s}}.empty();"]
         },
         {
           id: "str-push-char",
           subtopicId: "str-core-ops",
           tier: 1,
-          pool: { res: ["res", "ans", "cur"], ch: ["c", "s[i]"] },
-          promptTpl: "Append character {{ch}} to string {{res}} in-place.",
+          pool: { res: ["res", "ans", "cur"], ch: ["c", "ch", "s[i]"] },
+          givenTpl: "string {{res}}, char {{ch}}",
+          promptTpl: "Append char {{ch}} to string {{res}} in place (use push_back).",
           chunkTpls: ["{{res}}.push_back(", "{{ch}});"]
+        },
+        {
+          id: "str-pop-char",
+          subtopicId: "str-core-ops",
+          tier: 1,
+          pool: { res: ["res", "ans", "st"] },
+          givenTpl: "string {{res}} (non-empty)",
+          promptTpl: "Remove the last character of string {{res}} in place (use pop_back).",
+          chunkTpls: ["{{res}}.pop_back();"]
         },
         {
           id: "str-substr",
           subtopicId: "str-core-ops",
           tier: 2,
           pool: { s: ["s", "str"], i: ["i", "pos"], len: ["len", "k"], out: ["sub", "res"] },
-          promptTpl: "Extract substring of length {{len}} at index {{i}} from {{s}} into string {{out}}.",
+          givenTpl: "string {{s}}, int {{i}}, int {{len}}",
+          promptTpl: "Declare string {{out}} as the substring of {{s}} starting at index {{i}} with length {{len}} (use .substr()).",
           chunkTpls: ["string {{out}} = ", "{{s}}.substr({{i}}, ", "{{len}});"]
+        },
+        {
+          id: "str-compare-len",
+          subtopicId: "str-core-ops",
+          tier: 2,
+          pool: { s: ["s", "word"], t: ["t", "best"] },
+          givenTpl: "string {{s}}, string {{t}}",
+          promptTpl: "If {{s}} is longer than {{t}}, assign {{t}} = {{s}} (use .size()).",
+          chunkTpls: ["if ({{s}}.size() > {{t}}.size()) ", "{{t}} = {{s}};"],
+          chunkAltsTpls: [["if ({{s}}.length() > {{t}}.length()) "], null]
+        },
+        {
+          id: "str-append-str",
+          subtopicId: "str-core-ops",
+          tier: 2,
+          pool: { res: ["res", "ans"], part: ["word", "sub", "t"] },
+          givenTpl: "string {{res}}, string {{part}}",
+          promptTpl: "Append string {{part}} onto the end of {{res}} in place (use +=).",
+          chunkTpls: ["{{res}} += ", "{{part}};"]
         },
         {
           id: "str-find",
@@ -49,8 +80,27 @@ export const TOPIC_05_STRINGS = {
           tier: 3,
           pool: { s: ["s", "text"], t: ["t", "pat"] },
           flipPool: "EXIST_FLIPS",
-          promptTpl: "Write an if-header checking if {{t}} {{stateWord}} string {{s}} using find().",
+          givenTpl: "string {{s}}, string {{t}}",
+          promptTpl: "Write the if header checking whether {{t}} {{stateWord}} string {{s}} (use .find() and string::npos).",
           chunkTpls: ["if ({{s}}.find({{t}}) ", "{{op}} ", "string::npos)"]
+        },
+        {
+          id: "str-back-pop-match",
+          subtopicId: "str-core-ops",
+          tier: 3,
+          pool: { res: ["res", "st"], c: ["c", "ch"] },
+          givenTpl: "string {{res}}, char {{c}}",
+          promptTpl: "If {{res}} is non-empty and its last char equals {{c}}, pop it; else push {{c}} (use .back(), .pop_back(), .push_back()).",
+          chunkTpls: ["if (!{{res}}.empty() && {{res}}.back() == {{c}}) ", "{{res}}.pop_back(); ", "else {{res}}.push_back({{c}});"]
+        },
+        {
+          id: "str-substr-from",
+          subtopicId: "str-core-ops",
+          tier: 3,
+          pool: { s: ["s", "str"], i: ["pos", "i"], out: ["tail", "res"] },
+          givenTpl: "string {{s}}, int {{i}}",
+          promptTpl: "Declare string {{out}} containing the suffix of {{s}} from index {{i}} to the end (1-arg .substr()).",
+          chunkTpls: ["string {{out}} = ", "{{s}}.substr(", "{{i}});"]
         }
       ]
     },
@@ -60,8 +110,8 @@ export const TOPIC_05_STRINGS = {
       title: "Chars & Conversions",
       flashcard: {
         syntax: "int x = stoi(s); | string s = to_string(x); | int d = c - '0';",
-        gotcha: "Convert digit char c to int via (c - '0'), never (int)c (which gives ASCII 48+).",
-        useCase: "Parsing integers, digit accumulation, alphanumeric checks."
+        gotcha: "Convert digit char c via (c - '0'), never (int)c (which produces ASCII code 48+).",
+        useCase: "Integer parsing, digit accumulation, case folding, and alphanumeric checks."
       },
       blueprints: [
         {
@@ -69,7 +119,8 @@ export const TOPIC_05_STRINGS = {
           subtopicId: "str-chars-conv",
           tier: 1,
           pool: { d: ["d", "digit"], c: ["c", "s[i]"] },
-          promptTpl: "Convert digit char {{c}} into its integer value 0..9 in int {{d}}.",
+          givenTpl: "char {{c}} (digit '0'..'9')",
+          promptTpl: "Declare int {{d}} holding the numeric value 0..9 of digit char {{c}} (use - '0').",
           chunkTpls: ["int {{d}} = ", "{{c}} - '0';"]
         },
         {
@@ -77,24 +128,72 @@ export const TOPIC_05_STRINGS = {
           subtopicId: "str-chars-conv",
           tier: 1,
           pool: { c: ["c", "s[i]"], ok: ["ok", "isAlnum"] },
-          promptTpl: "Store whether char {{c}} is alphanumeric into bool {{ok}}.",
+          givenTpl: "char {{c}}",
+          promptTpl: "Declare bool {{ok}} storing whether char {{c}} is alphanumeric (use isalnum).",
           chunkTpls: ["bool {{ok}} = ", "isalnum({{c}});"]
+        },
+        {
+          id: "ch-to-lower",
+          subtopicId: "str-chars-conv",
+          tier: 1,
+          pool: { c: ["c", "ch"], out: ["lo", "low"] },
+          givenTpl: "char {{c}}",
+          promptTpl: "Declare char {{out}} holding the lowercase version of {{c}} (use tolower).",
+          chunkTpls: ["char {{out}} = ", "tolower({{c}});"]
         },
         {
           id: "str-stoi",
           subtopicId: "str-chars-conv",
           tier: 2,
           pool: { x: ["x", "val", "num"], s: ["s", "tok"] },
-          promptTpl: "Parse string {{s}} into int {{x}} using stoi.",
+          givenTpl: "string {{s}}",
+          promptTpl: "Declare int {{x}} parsed from decimal string {{s}} (use stoi).",
           chunkTpls: ["int {{x}} = ", "stoi({{s}});"]
+        },
+        {
+          id: "str-to-string",
+          subtopicId: "str-chars-conv",
+          tier: 2,
+          pool: { s: ["s", "res"], x: ["x", "num", "val"] },
+          givenTpl: "int {{x}}",
+          promptTpl: "Declare string {{s}} converting int {{x}} to text (use to_string).",
+          chunkTpls: ["string {{s}} = ", "to_string({{x}});"]
+        },
+        {
+          id: "ch-is-digit",
+          subtopicId: "str-chars-conv",
+          tier: 2,
+          pool: { c: ["c", "s[i]"], ok: ["ok", "isDig"] },
+          givenTpl: "char {{c}}",
+          promptTpl: "Declare bool {{ok}} checking whether char {{c}} is a decimal digit (use isdigit).",
+          chunkTpls: ["bool {{ok}} = ", "isdigit({{c}});"]
         },
         {
           id: "str-digit-acc",
           subtopicId: "str-chars-conv",
           tier: 3,
           pool: { ans: ["ans", "num"], c: ["c", "s[i]"] },
-          promptTpl: "Shift decimal accumulator {{ans}} left by 1 digit and add char {{c}}.",
+          givenTpl: "int {{ans}}, char {{c}}",
+          promptTpl: "Shift decimal accumulator {{ans}} left by one digit and add ({{c}} - '0').",
           chunkTpls: ["{{ans}} = {{ans}} * 10 ", "+ ({{c}} - '0');"]
+        },
+        {
+          id: "ch-is-lower-range",
+          subtopicId: "str-chars-conv",
+          tier: 3,
+          pool: { c: ["c", "s[i]"], ok: ["ok", "isLower"] },
+          givenTpl: "char {{c}}",
+          promptTpl: "Declare bool {{ok}} checking {{c}} is between 'a' and 'z' inclusive (use char comparisons, no helper).",
+          chunkTpls: ["bool {{ok}} = ", "{{c}} >= 'a' && ", "{{c}} <= 'z';"]
+        },
+        {
+          id: "ch-shift-alpha",
+          subtopicId: "str-chars-conv",
+          tier: 3,
+          pool: { c: ["c", "ch"], k: ["k", "shift"], out: ["nxt", "res"] },
+          givenTpl: "char {{c}} ('a'..'z'), int {{k}} (>= 0)",
+          promptTpl: "Declare char {{out}} shifting lowercase letter {{c}} forward by {{k}} wrapping modulo 26 (use 'a' + ({{c}} - 'a' + {{k}}) % 26).",
+          chunkTpls: ["char {{out}} = 'a' + ", "({{c}} - 'a' + {{k}}) % 26;"]
         }
       ]
     },
@@ -104,8 +203,8 @@ export const TOPIC_05_STRINGS = {
       title: "Two-Pointer Strings",
       flashcard: {
         syntax: "while (l < r) { if (s[l++] != s[r--]) return false; }",
-        gotcha: "For palindromes with non-alphanumeric chars, advance l/r inside while (l < r && !isalnum(...)).",
-        useCase: "Reverse string, valid palindrome, vowel reversal."
+        gotcha: "For palindromes ignoring punctuation, guard inner skip loops with l < r && !isalnum(...).",
+        useCase: "Reverse string, valid palindrome, vowel reversal, and expand-around-center."
       },
       blueprints: [
         {
@@ -113,24 +212,55 @@ export const TOPIC_05_STRINGS = {
           subtopicId: "str-two-ptr",
           tier: 1,
           pool: { s: ["s", "str", "word"] },
-          promptTpl: "Swap characters at l and r in string {{s}} and move both pointers inward.",
+          givenTpl: "string {{s}}, int l, int r",
+          promptTpl: "Swap {{s}}[l] and {{s}}[r] while advancing l++ and r-- (use swap).",
           chunkTpls: ["swap({{s}}[l++], ", "{{s}}[r--]);"]
+        },
+        {
+          id: "stp-rev-all",
+          subtopicId: "str-two-ptr",
+          tier: 1,
+          pool: { s: ["s", "str", "word"] },
+          givenTpl: "string {{s}}",
+          promptTpl: "Reverse string {{s}} in place (use reverse).",
+          chunkTpls: ["reverse({{s}}.begin(), ", "{{s}}.end());"]
+        },
+        {
+          id: "stp-init-lr",
+          subtopicId: "str-two-ptr",
+          tier: 1,
+          pool: { s: ["s", "str"] },
+          givenTpl: "string {{s}}",
+          promptTpl: "Declare int l = 0 and r = (int){{s}}.size() - 1 on one declaration line.",
+          chunkTpls: ["int l = 0, ", "r = (int){{s}}.size() - 1;"],
+          chunkAltsTpls: [null, ["r = (int){{s}}.length() - 1;", "r = static_cast<int>({{s}}.size()) - 1;"]]
         },
         {
           id: "stp-pal-cmp",
           subtopicId: "str-two-ptr",
           tier: 2,
           pool: { s: ["s", "str", "word"] },
-          promptTpl: "Compare {{s}}[l++] and {{s}}[r--] and return false if they differ.",
+          givenTpl: "string {{s}}, int l, int r",
+          promptTpl: "If {{s}}[l++] != {{s}}[r--], return false (single line).",
           chunkTpls: ["if ({{s}}[l++] != ", "{{s}}[r--]) ", "return false;"]
         },
         {
-          id: "stp-skip-alnum",
+          id: "stp-skip-alnum-l",
           subtopicId: "str-two-ptr",
           tier: 2,
           pool: { s: ["s", "str"] },
-          promptTpl: "Advance l while l < r and {{s}}[l] is not alphanumeric.",
+          givenTpl: "string {{s}}, int l, int r",
+          promptTpl: "Advance l while l < r and !isalnum({{s}}[l]) (single-line while loop).",
           chunkTpls: ["while (l < r && ", "!isalnum({{s}}[l])) ", "l++;"]
+        },
+        {
+          id: "stp-skip-alnum-r",
+          subtopicId: "str-two-ptr",
+          tier: 2,
+          pool: { s: ["s", "str"] },
+          givenTpl: "string {{s}}, int l, int r",
+          promptTpl: "Decrement r while l < r and !isalnum({{s}}[r]) (single-line while loop).",
+          chunkTpls: ["while (l < r && ", "!isalnum({{s}}[r])) ", "r--;"]
         },
         {
           id: "stp-expand-pal",
@@ -141,8 +271,27 @@ export const TOPIC_05_STRINGS = {
             { key: "str_n", s: "str", n: "n" },
             { key: "s_sz",  s: "s",   n: "(int)s.size()" }
           ],
-          promptTpl: "Expand l left and r right while in bounds [0, {{n}}) and {{s}}[l] == {{s}}[r].",
+          givenTpl: "string {{s}}, int l, int r, int n",
+          promptTpl: "Expand palindrome center: while l >= 0 && r < {{n}} && {{s}}[l] == {{s}}[r], do { l--; r++; }.",
           chunkTpls: ["while (l >= 0 && r < {{n}} && ", "{{s}}[l] == {{s}}[r]) ", "{ l--; r++; }"]
+        },
+        {
+          id: "stp-pal-lower-cmp",
+          subtopicId: "str-two-ptr",
+          tier: 3,
+          pool: { s: ["s", "str"] },
+          givenTpl: "string {{s}}, int l, int r",
+          promptTpl: "Return false if tolower({{s}}[l++]) != tolower({{s}}[r--]) (single line).",
+          chunkTpls: ["if (tolower({{s}}[l++]) != ", "tolower({{s}}[r--])) ", "return false;"]
+        },
+        {
+          id: "stp-is-subseq",
+          subtopicId: "str-two-ptr",
+          tier: 3,
+          pool: { s: ["s", "sub"], t: ["t", "text"] },
+          givenTpl: "string {{s}}, string {{t}}, int i, int j",
+          promptTpl: "Loop while i < (int){{s}}.size() && j < (int){{t}}.size(): if {{s}}[i] == {{t}}[j] increment i; always increment j.",
+          chunkTpls: ["while (i < (int){{s}}.size() && j < (int){{t}}.size()) ", "{ if ({{s}}[i] == {{t}}[j]) i++; ", "j++; }"]
         }
       ]
     },
@@ -152,16 +301,17 @@ export const TOPIC_05_STRINGS = {
       title: "Char Frequency & Words",
       flashcard: {
         syntax: "int cnt[26] = {0}; cnt[c - 'a']++; | stringstream ss(s); while (ss >> word)",
-        gotcha: "ss >> word automatically skips extra spaces; int cnt[26] = {0} beats maps for lowercase letters.",
-        useCase: "Valid anagram, first unique char, reverse words in a string."
+        gotcha: "ss >> word automatically skips extra spaces; int cnt[26] = {0} beats hash maps for lowercase ASCII.",
+        useCase: "Valid anagram, first unique character, and reversing words in a string."
       },
       blueprints: [
         {
           id: "sfw-cnt-decl",
           subtopicId: "str-freq-words",
           tier: 1,
-          pool: { cnt: ["cnt", "freq"] },
-          promptTpl: "Declare a zero-initialized 26-element int array {{cnt}} for lowercase letters.",
+          pool: { cnt: ["cnt", "freq", "hist"] },
+          givenTpl: "",
+          promptTpl: "Declare a zero-initialized 26-element int array {{cnt}} (use = {0}).",
           chunkTpls: ["int {{cnt}}[26] = ", "{0};"]
         },
         {
@@ -169,8 +319,18 @@ export const TOPIC_05_STRINGS = {
           subtopicId: "str-freq-words",
           tier: 1,
           pool: { cnt: ["cnt", "freq"], c: ["c", "s[i]"] },
-          promptTpl: "Increment the lowercase letter bucket for {{c}} in {{cnt}}.",
+          givenTpl: "int {{cnt}}[26], char {{c}} ('a'..'z')",
+          promptTpl: "Increment the lowercase letter count for {{c}} in {{cnt}} (use - 'a').",
           chunkTpls: ["{{cnt}}[{{c}} - 'a']++;"]
+        },
+        {
+          id: "sfw-ss-decl",
+          subtopicId: "str-freq-words",
+          tier: 1,
+          pool: { ss: ["ss", "in"], s: ["s", "line"] },
+          givenTpl: "string {{s}}",
+          promptTpl: "Declare stringstream {{ss}} initialized from string {{s}}.",
+          chunkTpls: ["stringstream {{ss}}", "({{s}});"]
         },
         {
           id: "sfw-anagram-diff",
@@ -181,16 +341,54 @@ export const TOPIC_05_STRINGS = {
             { key: "freq_st", cnt: "freq", s: "s", t: "t" },
             { key: "cnt_ab",  cnt: "cnt",  s: "a", t: "b" }
           ],
-          promptTpl: "Increment {{cnt}} for {{s}}[i] and decrement for {{t}}[i] in one line.",
+          givenTpl: "int {{cnt}}[26], string {{s}}, string {{t}}, int i",
+          promptTpl: "Increment {{cnt}} for {{s}}[i] and decrement for {{t}}[i] on one line (use - 'a').",
           chunkTpls: ["{{cnt}}[{{s}}[i] - 'a']++; ", "{{cnt}}[{{t}}[i] - 'a']--;"]
+        },
+        {
+          id: "sfw-first-uniq-if",
+          subtopicId: "str-freq-words",
+          tier: 2,
+          pool: { cnt: ["cnt", "freq"], s: ["s", "str"] },
+          givenTpl: "int {{cnt}}[26], string {{s}}, int i",
+          promptTpl: "Return i if the lowercase frequency of {{s}}[i] in {{cnt}} equals 1 (single line).",
+          chunkTpls: ["if ({{cnt}}[{{s}}[i] - 'a'] == 1) ", "return i;"]
+        },
+        {
+          id: "sfw-count-loop",
+          subtopicId: "str-freq-words",
+          tier: 2,
+          pool: { cnt: ["cnt", "freq"], s: ["s", "word"] },
+          givenTpl: "int {{cnt}}[26], string {{s}}",
+          promptTpl: "Write a range-for loop with char c over {{s}} incrementing {{cnt}}[c - 'a'] (single line).",
+          chunkTpls: ["for (char c : {{s}}) ", "{{cnt}}[c - 'a']++;"]
         },
         {
           id: "sfw-ss-loop",
           subtopicId: "str-freq-words",
           tier: 3,
-          pool: { ss: ["ss", "in"], w: ["word", "w"] },
-          promptTpl: "Write a while-header extracting whitespace-separated tokens into {{w}} from stringstream {{ss}}.",
+          pool: { ss: ["ss", "in"], w: ["word", "w", "tok"] },
+          givenTpl: "stringstream {{ss}}, string {{w}}",
+          promptTpl: "Write the while header extracting whitespace-separated tokens from {{ss}} into {{w}} (use >>).",
           chunkTpls: ["while ({{ss}} >> ", "{{w}})"]
+        },
+        {
+          id: "sfw-prepend-word",
+          subtopicId: "str-freq-words",
+          tier: 3,
+          pool: { ans: ["ans", "res"], w: ["word", "w"] },
+          givenTpl: "string {{ans}}, string {{w}}",
+          promptTpl: "Prepend {{w}} to {{ans}}: if {{ans}}.empty() assign {{w}}, else assign {{w}} + \" \" + {{ans}} (use ternary).",
+          chunkTpls: ["{{ans}} = {{ans}}.empty() ? ", "{{w}} : ", "{{w}} + \" \" + {{ans}};"]
+        },
+        {
+          id: "sfw-all-zero-check",
+          subtopicId: "str-freq-words",
+          tier: 3,
+          pool: { cnt: ["cnt", "freq"] },
+          givenTpl: "int {{cnt}}[26]",
+          promptTpl: "Loop int c over {{cnt}} and return false if c != 0 (single line).",
+          chunkTpls: ["for (int c : {{cnt}}) ", "if (c != 0) ", "return false;"]
         }
       ]
     }
@@ -203,12 +401,11 @@ export const TOPIC_05_STRINGS = {
         subtopicId: "str-two-ptr",
         isBoss: true,
         tier: 2,
-        promptTpl: "Check if string s of length n is a palindrome using two pointers l = 0 and r = n - 1.",
+        givenTpl: "string s (length n), int n",
+        promptTpl: "Declare l = 0, r = n - 1; while l < r return false if s[l++] != s[r--]; return true.",
         chunkTpls: [
           "int l = 0, r = n - 1;\n",
-          "while (l < r) {\n",
-          "    if (s[l++] != s[r--]) return false;\n",
-          "}\n",
+          "while (l < r) if (s[l++] != s[r--]) return false;\n",
           "return true;"
         ]
       },
@@ -218,10 +415,38 @@ export const TOPIC_05_STRINGS = {
         subtopicId: "str-freq-words",
         isBoss: true,
         tier: 2,
-        promptTpl: "Count lowercase character frequencies of string s into int cnt[26] = {0}.",
+        givenTpl: "string s (lowercase 'a'..'z')",
+        promptTpl: "Declare int cnt[26] = {0}, then loop char c over s incrementing cnt[c - 'a'].",
         chunkTpls: [
           "int cnt[26] = {0};\n",
           "for (char c : s) cnt[c - 'a']++;"
+        ]
+      },
+      {
+        id: "boss-str-light-3",
+        topicId: "05_strings",
+        subtopicId: "str-chars-conv",
+        isBoss: true,
+        tier: 2,
+        givenTpl: "string s (digits '0'..'9')",
+        promptTpl: "Declare int num = 0, loop char c over s accumulating num = num * 10 + (c - '0'), and return num.",
+        chunkTpls: [
+          "int num = 0;\n",
+          "for (char c : s) num = num * 10 + (c - '0');\n",
+          "return num;"
+        ]
+      },
+      {
+        id: "boss-str-light-4",
+        topicId: "05_strings",
+        subtopicId: "str-core-ops",
+        isBoss: true,
+        tier: 2,
+        givenTpl: "string s, string t",
+        promptTpl: "Return -1 if t is not in s (use .find() and string::npos), otherwise return (int)s.find(t).",
+        chunkTpls: [
+          "if (s.find(t) == string::npos) return -1;\n",
+          "return (int)s.find(t);"
         ]
       }
     ],
@@ -232,13 +457,13 @@ export const TOPIC_05_STRINGS = {
         subtopicId: "str-freq-words",
         isBoss: true,
         tier: 3,
-        promptTpl: "Reverse the order of words in string s using stringstream ss, stripping extra spaces, into string ans.",
+        givenTpl: "string s",
+        promptTpl: "Reverse word order using stringstream ss(s): declare string word, ans; loop while ss >> word prepending word with ternary; return ans.",
         chunkTpls: [
           "stringstream ss(s);\n",
           "string word, ans;\n",
-          "while (ss >> word) {\n",
-          "    ans = ans.empty() ? word : word + \" \" + ans;\n",
-          "}\n",
+          "while (ss >> word)\n",
+          "  ans = ans.empty() ? word : word + \" \" + ans;\n",
           "return ans;"
         ]
       },
@@ -248,13 +473,50 @@ export const TOPIC_05_STRINGS = {
         subtopicId: "str-two-ptr",
         isBoss: true,
         tier: 3,
-        promptTpl: "Write expand-around-center for string s of length n, updating bestLen and start when longer.",
+        givenTpl: "string s (length n), int n, int l, int r, int bestLen, int start",
+        promptTpl: "Expand l and r outward while in [0, n) and s[l] == s[r]; if r - l - 1 > bestLen, update bestLen = r - l - 1 and start = l + 1.",
         chunkTpls: [
           "while (l >= 0 && r < n && s[l] == s[r]) { l--; r++; }\n",
           "if (r - l - 1 > bestLen) {\n",
-          "    bestLen = r - l - 1;\n",
-          "    start = l + 1;\n",
+          "  bestLen = r - l - 1;\n",
+          "  start = l + 1;\n",
           "}"
+        ]
+      },
+      {
+        id: "boss-str-hard-3",
+        topicId: "05_strings",
+        subtopicId: "str-freq-words",
+        isBoss: true,
+        tier: 3,
+        givenTpl: "string s, string t (lowercase 'a'..'z')",
+        promptTpl: "Valid anagram: return false if sizes differ, declare int cnt[26] = {0}, loop i over s incrementing s[i] and decrementing t[i], return false if any c in cnt != 0, else return true.",
+        chunkTpls: [
+          "if (s.size() != t.size()) return false;\n",
+          "int cnt[26] = {0};\n",
+          "for (int i = 0; i < (int)s.size(); i++) {\n",
+          "  cnt[s[i] - 'a']++; cnt[t[i] - 'a']--;\n",
+          "}\n",
+          "for (int c : cnt) if (c != 0) return false;\n",
+          "return true;"
+        ]
+      },
+      {
+        id: "boss-str-hard-4",
+        topicId: "05_strings",
+        subtopicId: "str-two-ptr",
+        isBoss: true,
+        tier: 3,
+        givenTpl: "string s (length n), int n",
+        promptTpl: "Valid palindrome skipping non-alnum chars: init l = 0, r = n - 1; skip !isalnum on l and r; return false if tolower(s[l++]) != tolower(s[r--]); return true.",
+        chunkTpls: [
+          "int l = 0, r = n - 1;\n",
+          "while (l < r) {\n",
+          "  while (l < r && !isalnum(s[l])) l++;\n",
+          "  while (l < r && !isalnum(s[r])) r--;\n",
+          "  if (tolower(s[l++]) != tolower(s[r--])) return false;\n",
+          "}\n",
+          "return true;"
         ]
       }
     ]

@@ -7,10 +7,10 @@ import { getSubtopicRating } from "../curriculum/rating.js";
 import { getState, updateBlitzState, saveBlitzPB, logAttempt } from "../storage.js";
 import { isTaskSolved } from "./matcher.js";
 import { sound } from "../audio.js";
-import { prefersReducedMotion, animateDirectionalEnter, animateModalClose, updateSlidingPill } from "../ui/transitions.js";
+import { prefersReducedMotion, animateDirectionalEnter, animateModalClose, buildPauseModalMarkup, resolveClickCursorPos, updateSlidingPill } from "../ui/transitions.js";
 import { applyTaskRR, applyBlitzRoundBonus } from "../core/rankEngine.js";
 import { MobileSymbolBar, isSymbolAutoFillEnabled } from "../core/mobileInput.js";
-import { AUTO_FILL_TOKENS } from "../core/inputValidator.js";
+import { AUTO_FILL_TOKENS, lineStartOf, lineEndOf, moveCursorVertical } from "../core/inputValidator.js";
 
 const BLITZ_SECONDS = 60;
 
@@ -86,6 +86,7 @@ export class BlitzEngine {
 
     this.subtopicQueue = [];
     this.currentTask = null;
+    this.cursorPos = 0;
     this.taskStartMs = 0;
     this.taskErrors = 0;
     this.taskHinted = false;
@@ -130,6 +131,36 @@ export class BlitzEngine {
       if (e.key === "Enter" && this.active && !this.finished && !this.paused) {
         e.preventDefault();
         this.handleSkip();
+        return;
+      }
+      if (!this.active || this.finished || this.paused) return;
+
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(e.key)) {
+        e.preventDefault();
+        this._handleCursorNav(e.key);
+        return;
+      }
+
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        const val = this.el.hiddenInput.value;
+        if (this.cursorPos > 0) {
+          this.el.hiddenInput.value = val.slice(0, this.cursorPos - 1) + val.slice(this.cursorPos);
+          this.cursorPos -= 1;
+          this._syncTextareaSelection();
+          this._renderCodeDisplay(this.el.hiddenInput.value);
+        }
+        return;
+      }
+
+      if (e.key === "Delete") {
+        e.preventDefault();
+        const val = this.el.hiddenInput.value;
+        if (this.cursorPos < val.length) {
+          this.el.hiddenInput.value = val.slice(0, this.cursorPos) + val.slice(this.cursorPos + 1);
+          this._syncTextareaSelection();
+          this._renderCodeDisplay(this.el.hiddenInput.value);
+        }
       }
     });
 
@@ -143,7 +174,19 @@ export class BlitzEngine {
       }
     });
 
-    this.el.codeBox.addEventListener("click", () => this.focusInput());
+    this.el.codeBox.addEventListener("click", (ev) => {
+      const typed = this.el.hiddenInput.value;
+      const nextPos = Math.min(
+        typed.length,
+        resolveClickCursorPos(this.el.codeDisplay, "data-char-idx", ev.clientX, ev.clientY, typed.length)
+      );
+      this.cursorPos = nextPos;
+      this.focusInput();
+      this._syncTextareaSelection();
+      if (this.currentTask && !this.finished) {
+        this._renderCodeDisplay(typed);
+      }
+    });
     this.el.focusOverlay.addEventListener("click", () => this.focusInput());
 
     this.el.modeButtons.forEach((btn) => {
@@ -343,16 +386,39 @@ export class BlitzEngine {
     this._syncSymbolBarVisibility();
   }
 
+  _syncTextareaSelection() {
+    try {
+      this.el.hiddenInput.setSelectionRange(this.cursorPos, this.cursorPos);
+    } catch {
+      // ignore if hiddenInput is not selectable
+    }
+  }
+
+  _handleCursorNav(key) {
+    const val = this.el.hiddenInput.value;
+    if (key === "ArrowLeft") this.cursorPos = Math.max(0, this.cursorPos - 1);
+    else if (key === "ArrowRight") this.cursorPos = Math.min(val.length, this.cursorPos + 1);
+    else if (key === "ArrowUp") this.cursorPos = moveCursorVertical(val, this.cursorPos, -1);
+    else if (key === "ArrowDown") this.cursorPos = moveCursorVertical(val, this.cursorPos, 1);
+    else if (key === "Home") this.cursorPos = lineStartOf(val, this.cursorPos);
+    else if (key === "End") this.cursorPos = lineEndOf(val, this.cursorPos);
+    this._syncTextareaSelection();
+    this._pulseCaret();
+    this._renderCodeDisplay(val);
+  }
+
   _processBlitzInput(inputType = "insertText") {
     this._startTimerIfNeeded();
     this._pulseCaret();
 
     let val = this.el.hiddenInput.value;
+    const sel = this.el.hiddenInput.selectionStart;
+    this.cursorPos = Math.max(0, Math.min(typeof sel === "number" ? sel : val.length, val.length));
     const target = this.currentTask.target;
     const isInsert = inputType && inputType.startsWith("insert") && val.length > 0;
 
     if (isInsert) {
-      const idx = val.length - 1;
+      const idx = Math.max(0, this.cursorPos - 1);
       this.totalKeystrokes += 1;
 
       if (!this.ghostMode || (idx < target.length && val[idx] === target[idx])) {
@@ -363,8 +429,8 @@ export class BlitzEngine {
         sound.error();
       }
 
-      // Automatic symbol auto-fill when auto: on and typed prefix matches cleanly
-      if (isSymbolAutoFillEnabled() && val === target.slice(0, val.length)) {
+      // Automatic symbol auto-fill when auto: on and typed prefix matches cleanly at end of buffer
+      if (isSymbolAutoFillEnabled() && this.cursorPos === val.length && val === target.slice(0, val.length)) {
         let pos = val.length;
         let lastTok = null;
         while (pos < target.length) {
@@ -379,6 +445,8 @@ export class BlitzEngine {
           }
           val = target.slice(0, pos);
           this.el.hiddenInput.value = val;
+          this.cursorPos = val.length;
+          this._syncTextareaSelection();
         }
       }
     }
@@ -396,7 +464,11 @@ export class BlitzEngine {
     this.symbolBar = new MobileSymbolBar({
       onInsert: (sym) => {
         if (!this.active || this.paused || this.finished) return;
-        this.el.hiddenInput.value += sym;
+        const val = this.el.hiddenInput.value;
+        const pos = Math.max(0, Math.min(this.cursorPos, val.length));
+        this.el.hiddenInput.value = val.slice(0, pos) + sym + val.slice(pos);
+        this.cursorPos = pos + sym.length;
+        this._syncTextareaSelection();
         this._processBlitzInput("insertText");
         this.focusInput();
       },
@@ -437,23 +509,16 @@ export class BlitzEngine {
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", "Blitz Mode Paused");
-    overlay.innerHTML = `
-      <div class="endless-pause-card">
-        <div>
-          <p class="endless-pause-eyebrow">${this.mode === "infinite" ? "INFINITE MODE" : "60s BLITZ"}</p>
-          <h2 class="endless-pause-title">Paused</h2>
-          <p class="endless-pause-sub">${this.solvedCount} tasks solved · ${this.mode === "infinite" ? "no limit" : `${Math.ceil(this.timeLeft)}s left`}</p>
-        </div>
-        <div class="endless-pause-actions">
-          <button class="btn-secondary" id="blitz-pause-resume">Resume (Esc)</button>
-          <button class="btn-secondary" id="blitz-pause-restart">Restart Run</button>
-          <button class="btn-secondary" data-pause-nav="home">Home</button>
-          <button class="btn-secondary" data-pause-nav="endless">Endless</button>
-          <button class="btn-secondary" data-pause-nav="library">Library</button>
-          <button class="btn-secondary" data-pause-nav="stats">Stats</button>
-        </div>
-      </div>
-    `;
+    overlay.innerHTML = buildPauseModalMarkup({
+      eyebrow: this.mode === "infinite" ? "INFINITE MODE" : "BLITZ MODE",
+      subtitle: `${this.solvedCount} tasks solved · ${this.mode === "infinite" ? "no limit" : `${Math.ceil(this.timeLeft)}s left`}`,
+      switchTarget: "endless",
+      switchLabel: "Endless",
+      actionsHtml: `
+        <button class="btn-secondary pause-resume-btn" id="blitz-pause-resume">Resume (Esc)</button>
+        <button class="btn-secondary" id="blitz-pause-restart">Restart Run</button>
+      `
+    });
 
     overlay.querySelector("#blitz-pause-resume")?.addEventListener("click", () => this.resume());
     overlay.querySelector("#blitz-pause-restart")?.addEventListener("click", () => {
@@ -708,11 +773,22 @@ export class BlitzEngine {
     const topic = getTopicById(this.currentTask.topicId);
     const tierTag = this.currentTask.tier ? ` · T${this.currentTask.tier}` : "";
     this.el.taskCategory.textContent = `${topic ? topic.shortTitle : "C++"}${tierTag}`;
+    const given = (this.currentTask.given || "").trim();
+    if (this.el.taskGiven && this.el.taskGivenText) {
+      if (given) {
+        this.el.taskGivenText.textContent = given;
+        this.el.taskGiven.classList.remove("hidden");
+      } else {
+        this.el.taskGivenText.textContent = "";
+        this.el.taskGiven.classList.add("hidden");
+      }
+    }
     this.el.taskPrompt.textContent = this.currentTask.prompt;
     this.el.hintBanner.classList.add("hidden");
     this.el.hintText.textContent = this.currentTask.target;
 
     this.el.hiddenInput.value = "";
+    this.cursorPos = 0;
     this._renderCodeDisplay("");
   }
 
@@ -731,9 +807,11 @@ export class BlitzEngine {
       topicId: this.currentTask.topicId || "",
       subtopicId: this.currentTask.subtopicId || "",
       signature: this.currentTask.signature || "",
+      given: this.currentTask.given || "",
       prompt: this.currentTask.prompt,
       target: this.currentTask.target,
       chunks: this.currentTask.chunks || [this.currentTask.target],
+      chunkAlts: this.currentTask.chunkAlts || null,
       outcome,
       strikes: this.taskErrors,
       durationMs,
@@ -985,6 +1063,7 @@ export class BlitzEngine {
       span.className = "char";
 
       if (i < typed.length) {
+        span.setAttribute("data-char-idx", String(i));
         if (this.ghostMode) {
           if (i < target.length) {
             span.textContent = target[i];
@@ -1005,10 +1084,11 @@ export class BlitzEngine {
       spans.push(span);
     }
 
-    if (typed.length === 0 && spans.length > 0) {
+    const pos = Math.max(0, Math.min(this.cursorPos, typed.length));
+    if (pos === 0 && spans.length > 0) {
       this._positionCaret(spans[0], false, "before");
-    } else if (typed.length < spans.length) {
-      this._positionCaret(spans[typed.length], false, "before");
+    } else if (pos < spans.length) {
+      this._positionCaret(spans[pos], false, "before");
     } else if (spans.length > 0) {
       this._positionCaret(spans[spans.length - 1], false, "after");
     } else {

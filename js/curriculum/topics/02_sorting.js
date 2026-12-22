@@ -1,5 +1,5 @@
 // Topic 2: Sorting (Band 1 — Foundations)
-// 5 subtopics: Selection Sort, Bubble Sort, Insertion Sort, Merge Sort, Quick Sort & STL sort
+// 5 subtopics x 9 blueprints (3 T1 / 3 T2 / 3 T3), 4 Light Bosses (2-3 lines), 4 Hard Bosses (5-7 lines)
 
 export const TOPIC_02_SORTING = {
   id: "02_sorting",
@@ -15,16 +15,17 @@ export const TOPIC_02_SORTING = {
       title: "Selection Sort",
       flashcard: {
         syntax: "int minIdx = i; for (int j = i + 1; j < n; j++) if (a[j] < a[minIdx]) minIdx = j; swap(a[i], a[minIdx]);",
-        gotcha: "O(n^2) always (even if sorted), not stable, but minimizes swaps (at most n - 1 swaps).",
-        useCase: "Understanding minimum-selection pass and in-place swap mechanics."
+        gotcha: "O(n^2) always, unstable, but performs at most n - 1 swaps.",
+        useCase: "Minimum-selection passes and minimizing writes in place."
       },
       blueprints: [
         {
           id: "sel-init-min",
           subtopicId: "sort-selection",
           tier: 1,
-          pool: { idx: ["minIdx", "mn"], i: ["i", "pos"] },
-          promptTpl: "Initialize {{idx}} to {{i}} at the start of Selection Sort's outer pass.",
+          pool: { idx: ["minIdx", "mn", "best"], i: ["i", "pos"] },
+          givenTpl: "int {{i}}",
+          promptTpl: "Declare int {{idx}} initialized to {{i}} at the start of a Selection Sort pass.",
           chunkTpls: ["int {{idx}} = ", "{{i}};"]
         },
         {
@@ -32,24 +33,74 @@ export const TOPIC_02_SORTING = {
           subtopicId: "sort-selection",
           tier: 1,
           pool: { a: ["a", "nums", "arr"], idx: ["minIdx", "mn"] },
-          promptTpl: "Swap {{a}}[i] with {{a}}[{{idx}}] at the end of Selection Sort pass i.",
+          givenTpl: "vector<int> {{a}}, int i, int {{idx}}",
+          promptTpl: "Swap {{a}}[i] and {{a}}[{{idx}}] in place (use swap).",
           chunkTpls: ["swap({{a}}[i], ", "{{a}}[{{idx}}]);"]
+        },
+        {
+          id: "sel-outer-hdr",
+          subtopicId: "sort-selection",
+          tier: 1,
+          pool: { n: ["n", "sz", "len"], i: ["i", "pos"] },
+          givenTpl: "int {{n}}",
+          promptTpl: "Write the Selection Sort outer for header running {{i}} from 0 while {{i}} < {{n}} - 1.",
+          chunkTpls: ["for (int {{i}} = 0; ", "{{i}} < {{n}} - 1; ", "{{i}}++)"],
+          chunkAltsTpls: [null, null, ["++{{i}})"]]
         },
         {
           id: "sel-inner-cmp",
           subtopicId: "sort-selection",
           tier: 2,
           pool: { a: ["a", "nums", "arr"], idx: ["minIdx", "mn"] },
-          promptTpl: "Inside Selection Sort's inner loop, update {{idx}} = j if {{a}}[j] < {{a}}[{{idx}}].",
+          givenTpl: "vector<int> {{a}}, int j, int {{idx}}",
+          promptTpl: "If {{a}}[j] < {{a}}[{{idx}}], assign {{idx}} = j (single line).",
           chunkTpls: ["if ({{a}}[j] < {{a}}[{{idx}}]) ", "{{idx}} = j;"]
+        },
+        {
+          id: "sel-swap-guard",
+          subtopicId: "sort-selection",
+          tier: 2,
+          pool: { a: ["a", "nums", "arr"], idx: ["minIdx", "mn"] },
+          givenTpl: "vector<int> {{a}}, int i, int {{idx}}",
+          promptTpl: "Only swap {{a}}[i] and {{a}}[{{idx}}] when {{idx}} != i (single-line if).",
+          chunkTpls: ["if ({{idx}} != i) ", "swap({{a}}[i], {{a}}[{{idx}}]);"]
         },
         {
           id: "sel-inner-loop",
           subtopicId: "sort-selection",
+          tier: 2,
+          pool: { n: ["n", "sz"], i: ["i", "pos"] },
+          givenTpl: "int {{i}}, int {{n}}",
+          promptTpl: "Write the Selection Sort inner for header running j from {{i}} + 1 while j < {{n}}.",
+          chunkTpls: ["for (int j = {{i}} + 1; ", "j < {{n}}; j++)"],
+          chunkAltsTpls: [null, ["j < {{n}}; ++j)"]]
+        },
+        {
+          id: "sel-inner-full",
+          subtopicId: "sort-selection",
           tier: 3,
-          pool: { n: ["n", "(int)a.size()"], i: ["i", "pos"] },
-          promptTpl: "Write the Selection Sort inner for-header scanning j from {{i}} + 1 to {{n}} - 1.",
-          chunkTpls: ["for (int j = {{i}} + 1; ", "j < {{n}}; j++)"]
+          pool: { a: ["a", "nums", "arr"], idx: ["minIdx", "mn"], n: ["n", "sz"] },
+          givenTpl: "vector<int> {{a}}, int i, int {{idx}}, int {{n}}",
+          promptTpl: "Write the full inner loop scanning j from i + 1 to {{n}} - 1 and updating {{idx}} = j whenever {{a}}[j] < {{a}}[{{idx}}].",
+          chunkTpls: ["for (int j = i + 1; j < {{n}}; j++) ", "if ({{a}}[j] < {{a}}[{{idx}}]) ", "{{idx}} = j;"]
+        },
+        {
+          id: "sel-desc-cmp",
+          subtopicId: "sort-selection",
+          tier: 3,
+          pool: { a: ["a", "nums", "arr"], idx: ["maxIdx", "best"], n: ["n", "sz"] },
+          givenTpl: "vector<int> {{a}}, int i, int {{idx}}, int {{n}}",
+          promptTpl: "For descending Selection Sort, scan j from i + 1 to {{n}} - 1 updating {{idx}} = j when {{a}}[j] > {{a}}[{{idx}}].",
+          chunkTpls: ["for (int j = i + 1; j < {{n}}; j++) ", "if ({{a}}[j] > {{a}}[{{idx}}]) ", "{{idx}} = j;"]
+        },
+        {
+          id: "sel-init-and-scan",
+          subtopicId: "sort-selection",
+          tier: 3,
+          pool: { a: ["a", "nums"], idx: ["minIdx", "mn"] },
+          givenTpl: "vector<int> {{a}}, int i, int n",
+          promptTpl: "Declare int {{idx}} = i, then scan j from i + 1 to n - 1 updating {{idx}} if {{a}}[j] < {{a}}[{{idx}}].",
+          chunkTpls: ["int {{idx}} = i; ", "for (int j = i + 1; j < n; j++) ", "if ({{a}}[j] < {{a}}[{{idx}}]) {{idx}} = j;"]
         }
       ]
     },
@@ -59,8 +110,8 @@ export const TOPIC_02_SORTING = {
       title: "Bubble Sort",
       flashcard: {
         syntax: "if (a[j] > a[j + 1]) { swap(a[j], a[j + 1]); swapped = true; }",
-        gotcha: "Track bool swapped = false; to break early in O(n) on already-sorted input!",
-        useCase: "Adjacent inversions, early-exit sorted check."
+        gotcha: "Track bool swapped = false; to exit early in O(n) on already-sorted input.",
+        useCase: "Adjacent inversions and early-exit sortedness checks."
       },
       blueprints: [
         {
@@ -68,32 +119,83 @@ export const TOPIC_02_SORTING = {
           subtopicId: "sort-bubble",
           tier: 1,
           pool: { flag: ["swapped", "changed", "moved"] },
-          promptTpl: "Declare bool {{flag}} initialized to false before Bubble Sort's inner pass.",
+          givenTpl: "",
+          promptTpl: "Declare bool {{flag}} initialized to false before Bubble Sort's inner loop.",
           chunkTpls: ["bool {{flag}} = ", "false;"]
+        },
+        {
+          id: "bub-early-exit",
+          subtopicId: "sort-bubble",
+          tier: 1,
+          pool: { flag: ["swapped", "changed", "moved"] },
+          givenTpl: "bool {{flag}}",
+          promptTpl: "Break out of Bubble Sort's outer loop if {{flag}} is false (use !{{flag}}).",
+          chunkTpls: ["if (!{{flag}}) ", "break;"]
         },
         {
           id: "bub-adj-swap",
           subtopicId: "sort-bubble",
           tier: 1,
           pool: { a: ["a", "nums", "arr"], j: ["j", "i"] },
-          promptTpl: "Swap adjacent elements {{a}}[{{j}}] and {{a}}[{{j}} + 1] if out of ascending order.",
+          givenTpl: "vector<int> {{a}}, int {{j}}",
+          promptTpl: "Swap adjacent elements {{a}}[{{j}}] and {{a}}[{{j}} + 1] if {{a}}[{{j}}] > {{a}}[{{j}} + 1] (single line).",
           chunkTpls: ["if ({{a}}[{{j}}] > {{a}}[{{j}} + 1]) ", "swap({{a}}[{{j}}], {{a}}[{{j}} + 1]);"]
         },
         {
           id: "bub-inner-bound",
           subtopicId: "sort-bubble",
           tier: 2,
-          pool: { n: ["n", "(int)a.size()"], i: ["i", "pass"] },
-          promptTpl: "Write Bubble Sort's inner for-header for j stopping at {{n}} - {{i}} - 1.",
-          chunkTpls: ["for (int j = 0; ", "j < {{n}} - {{i}} - 1; ", "j++)"]
+          pool: { n: ["n", "sz"], i: ["i", "pass"] },
+          givenTpl: "int {{n}}, int {{i}}",
+          promptTpl: "Write Bubble Sort's inner for header running j from 0 while j < {{n}} - {{i}} - 1.",
+          chunkTpls: ["for (int j = 0; ", "j < {{n}} - {{i}} - 1; ", "j++)"],
+          chunkAltsTpls: [null, null, ["++j)"]]
         },
         {
-          id: "bub-early-exit",
+          id: "bub-swap-and-flag",
+          subtopicId: "sort-bubble",
+          tier: 2,
+          pool: { a: ["a", "nums"], flag: ["swapped", "changed"] },
+          givenTpl: "vector<int> {{a}}, int j, bool {{flag}}",
+          promptTpl: "Swap {{a}}[j] with {{a}}[j + 1] and set {{flag}} = true (on one line).",
+          chunkTpls: ["swap({{a}}[j], {{a}}[j + 1]); ", "{{flag}} = true;"]
+        },
+        {
+          id: "bub-outer-hdr",
+          subtopicId: "sort-bubble",
+          tier: 2,
+          pool: { n: ["n", "sz"], i: ["i", "pass"] },
+          givenTpl: "int {{n}}",
+          promptTpl: "Write Bubble Sort's outer for header running {{i}} from 0 while {{i}} < {{n}} - 1.",
+          chunkTpls: ["for (int {{i}} = 0; ", "{{i}} < {{n}} - 1; ", "{{i}}++)"],
+          chunkAltsTpls: [null, null, ["++{{i}})"]]
+        },
+        {
+          id: "bub-if-block",
           subtopicId: "sort-bubble",
           tier: 3,
-          pool: { flag: ["swapped", "changed"] },
-          promptTpl: "Break out of Bubble Sort's outer loop if !{{flag}} after an inner pass.",
-          chunkTpls: ["if (!{{flag}}) ", "break;"]
+          pool: { a: ["a", "nums", "arr"], flag: ["swapped", "changed"] },
+          givenTpl: "vector<int> {{a}}, int j, bool {{flag}}",
+          promptTpl: "If {{a}}[j] > {{a}}[j + 1], swap them and set {{flag}} = true inside braces (single line).",
+          chunkTpls: ["if ({{a}}[j] > {{a}}[j + 1]) ", "{ swap({{a}}[j], {{a}}[j + 1]); ", "{{flag}} = true; }"]
+        },
+        {
+          id: "bub-desc-if",
+          subtopicId: "sort-bubble",
+          tier: 3,
+          pool: { a: ["a", "nums"], flag: ["swapped", "moved"] },
+          givenTpl: "vector<int> {{a}}, int j, bool {{flag}}",
+          promptTpl: "For descending Bubble Sort, if {{a}}[j] < {{a}}[j + 1], swap them and set {{flag}} = true inside braces.",
+          chunkTpls: ["if ({{a}}[j] < {{a}}[j + 1]) ", "{ swap({{a}}[j], {{a}}[j + 1]); ", "{{flag}} = true; }"]
+        },
+        {
+          id: "bub-inv-count",
+          subtopicId: "sort-bubble",
+          tier: 3,
+          pool: { a: ["a", "nums"], cnt: ["swaps", "inv"] },
+          givenTpl: "vector<int> {{a}}, int j, int {{cnt}}",
+          promptTpl: "If {{a}}[j] > {{a}}[j + 1], swap them and increment {{cnt}} inside braces (single line).",
+          chunkTpls: ["if ({{a}}[j] > {{a}}[j + 1]) ", "{ swap({{a}}[j], {{a}}[j + 1]); ", "{{cnt}}++; }"]
         }
       ]
     },
@@ -103,41 +205,91 @@ export const TOPIC_02_SORTING = {
       title: "Insertion Sort",
       flashcard: {
         syntax: "int key = a[i], j = i - 1; while (j >= 0 && a[j] > key) { a[j + 1] = a[j]; j--; } a[j + 1] = key;",
-        gotcha: "O(n) on nearly-sorted arrays, stable, in-place. Shift elements right instead of swapping repeatedly.",
-        useCase: "Nearly-sorted data, small subarrays inside hybrid Introsort/Timsort."
+        gotcha: "O(n) on nearly-sorted arrays, stable, in place. Shift elements right instead of repeatedly swapping.",
+        useCase: "Nearly-sorted data and small subarrays inside hybrid sorts."
       },
       blueprints: [
         {
           id: "ins-key-init",
           subtopicId: "sort-insertion",
           tier: 1,
-          pool: { a: ["a", "nums", "arr"], k: ["key", "cur"] },
-          promptTpl: "Save {{a}}[i] into int {{k}} and initialize j = i - 1.",
+          pool: { a: ["a", "nums", "arr"], k: ["key", "cur", "val"] },
+          givenTpl: "vector<int> {{a}}, int i",
+          promptTpl: "Declare int {{k}} = {{a}}[i] and int j = i - 1 on one declaration line.",
           chunkTpls: ["int {{k}} = {{a}}[i], ", "j = i - 1;"]
         },
         {
           id: "ins-place-key",
           subtopicId: "sort-insertion",
           tier: 1,
-          pool: { a: ["a", "nums", "arr"], k: ["key", "cur"] },
-          promptTpl: "Place saved {{k}} into its sorted position {{a}}[j + 1].",
+          pool: { a: ["a", "nums", "arr"], k: ["key", "cur", "val"] },
+          givenTpl: "vector<int> {{a}}, int j, int {{k}}",
+          promptTpl: "Insert saved {{k}} into {{a}}[j + 1].",
           chunkTpls: ["{{a}}[j + 1] = ", "{{k}};"]
+        },
+        {
+          id: "ins-outer-header",
+          subtopicId: "sort-insertion",
+          tier: 1,
+          pool: { n: ["n", "sz", "len"] },
+          givenTpl: "int {{n}}",
+          promptTpl: "Write Insertion Sort's outer for header running i from 1 while i < {{n}}.",
+          chunkTpls: ["for (int i = 1; ", "i < {{n}}; i++)"],
+          chunkAltsTpls: [null, ["i < {{n}}; ++i)"]]
+        },
+        {
+          id: "ins-while-hdr",
+          subtopicId: "sort-insertion",
+          tier: 2,
+          pool: { a: ["a", "nums", "arr"], k: ["key", "cur"] },
+          givenTpl: "vector<int> {{a}}, int j, int {{k}}",
+          promptTpl: "Write the Insertion Sort while header continuing while j >= 0 and {{a}}[j] > {{k}}.",
+          chunkTpls: ["while (j >= 0 && ", "{{a}}[j] > {{k}})"]
+        },
+        {
+          id: "ins-shift-step",
+          subtopicId: "sort-insertion",
+          tier: 2,
+          pool: { a: ["a", "nums", "arr"] },
+          givenTpl: "vector<int> {{a}}, int j",
+          promptTpl: "Shift {{a}}[j] one position right into {{a}}[j + 1] and decrement j (use j-- on one line).",
+          chunkTpls: ["{{a}}[j + 1] = {{a}}[j]; ", "j--;"]
         },
         {
           id: "ins-while-shift",
           subtopicId: "sort-insertion",
           tier: 2,
           pool: { a: ["a", "nums", "arr"], k: ["key", "cur"] },
-          promptTpl: "Shift elements right while j >= 0 and {{a}}[j] > {{k}}.",
+          givenTpl: "vector<int> {{a}}, int j, int {{k}}",
+          promptTpl: "Write the while loop shifting {{a}}[j] to {{a}}[j + 1] and decrementing j while j >= 0 and {{a}}[j] > {{k}}.",
           chunkTpls: ["while (j >= 0 && {{a}}[j] > {{k}}) ", "{ {{a}}[j + 1] = {{a}}[j]; ", "j--; }"]
         },
         {
-          id: "ins-outer-header",
+          id: "ins-while-desc",
           subtopicId: "sort-insertion",
           tier: 3,
-          pool: { n: ["n", "(int)a.size()"] },
-          promptTpl: "Write Insertion Sort's outer for-header starting from index 1 up to {{n}} - 1.",
-          chunkTpls: ["for (int i = 1; ", "i < {{n}}; i++)"]
+          pool: { a: ["a", "nums"], k: ["key", "cur"] },
+          givenTpl: "vector<int> {{a}}, int j, int {{k}}",
+          promptTpl: "For descending Insertion Sort, shift {{a}}[j] right and decrement j while j >= 0 and {{a}}[j] < {{k}}.",
+          chunkTpls: ["while (j >= 0 && {{a}}[j] < {{k}}) ", "{ {{a}}[j + 1] = {{a}}[j]; ", "j--; }"]
+        },
+        {
+          id: "ins-shift-and-place",
+          subtopicId: "sort-insertion",
+          tier: 3,
+          pool: { a: ["a", "nums"], k: ["key", "cur"] },
+          givenTpl: "vector<int> {{a}}, int j, int {{k}}",
+          promptTpl: "Run the shift loop while j >= 0 and {{a}}[j] > {{k}}, then store {{k}} at {{a}}[j + 1] (single line).",
+          chunkTpls: ["while (j >= 0 && {{a}}[j] > {{k}}) { {{a}}[j + 1] = {{a}}[j]; j--; } ", "{{a}}[j + 1] = {{k}};"]
+        },
+        {
+          id: "ins-shift-compact",
+          subtopicId: "sort-insertion",
+          tier: 3,
+          pool: { a: ["a", "nums"], k: ["key", "cur"] },
+          givenTpl: "vector<int> {{a}}, int i",
+          promptTpl: "Declare int {{k}} = {{a}}[i], j = i - 1; then loop while j >= 0 && {{a}}[j] > {{k}} shifting right.",
+          chunkTpls: ["int {{k}} = {{a}}[i], j = i - 1; ", "while (j >= 0 && {{a}}[j] > {{k}}) { {{a}}[j + 1] = {{a}}[j]; j--; }"]
         }
       ]
     },
@@ -147,8 +299,8 @@ export const TOPIC_02_SORTING = {
       title: "Merge Sort",
       flashcard: {
         syntax: "int mid = l + (r - l) / 2; mergeSort(a, l, mid); mergeSort(a, mid + 1, r);",
-        gotcha: "O(n log n) guaranteed, stable, O(n) extra space. Base case: if (l >= r) return;",
-        useCase: "Stable sorting, inversion count, divide-and-conquer."
+        gotcha: "O(n log n) guaranteed, stable, O(n) extra space. Base case is if (l >= r) return;",
+        useCase: "Stable sorting, inversion counting, and divide-and-conquer."
       },
       blueprints: [
         {
@@ -157,9 +309,11 @@ export const TOPIC_02_SORTING = {
           tier: 1,
           pool: [
             { key: "lr", l: "l",   r: "r" },
-            { key: "lh", l: "low", r: "high" }
+            { key: "lh", l: "low", r: "high" },
+            { key: "lo", l: "lo",  r: "hi" }
           ],
-          promptTpl: "Write Merge Sort's base case returning when {{l}} >= {{r}}.",
+          givenTpl: "int {{l}}, int {{r}}",
+          promptTpl: "Write the Merge Sort base case returning early when {{l}} >= {{r}}.",
           chunkTpls: ["if ({{l}} >= {{r}}) ", "return;"]
         },
         {
@@ -167,27 +321,79 @@ export const TOPIC_02_SORTING = {
           subtopicId: "sort-merge",
           tier: 1,
           pool: [
-            { key: "lr", l: "l",   r: "r" },
-            { key: "lh", l: "low", r: "high" }
+            { key: "lr", l: "l",   r: "r",    m: "mid" },
+            { key: "lh", l: "low", r: "high", m: "mid" },
+            { key: "lo", l: "lo",  r: "hi",   m: "m" }
           ],
-          promptTpl: "Compute overflow-safe int mid between {{l}} and {{r}}.",
-          chunkTpls: ["int mid = ", "{{l}} + ({{r}} - {{l}}) / 2;"]
+          givenTpl: "int {{l}}, int {{r}}",
+          promptTpl: "Declare int {{m}} as the midpoint between {{l}} and {{r}} (use {{l}} + ({{r}} - {{l}}) / 2).",
+          chunkTpls: ["int {{m}} = ", "{{l}} + ({{r}} - {{l}}) / 2;"]
+        },
+        {
+          id: "ms-ptr-init",
+          subtopicId: "sort-merge",
+          tier: 1,
+          pool: [
+            { key: "l_mid", l: "l",   m: "mid" },
+            { key: "lo_m",  l: "lo",  m: "mid" }
+          ],
+          givenTpl: "int {{l}}, int {{m}}",
+          promptTpl: "Declare merge pointers int i = {{l}} and j = {{m}} + 1 on one declaration line.",
+          chunkTpls: ["int i = {{l}}, ", "j = {{m}} + 1;"]
         },
         {
           id: "ms-cmp-push",
           subtopicId: "sort-merge",
           tier: 2,
           pool: { a: ["a", "nums"], tmp: ["tmp", "buf"] },
-          promptTpl: "Push the smaller of {{a}}[i] or {{a}}[j] into {{tmp}} and advance its pointer.",
+          givenTpl: "vector<int> {{a}}, vector<int> {{tmp}}, int i, int j",
+          promptTpl: "Push {{a}}[i++] if {{a}}[i] <= {{a}}[j], else push {{a}}[j++], into {{tmp}} (use if/else and push_back).",
           chunkTpls: ["if ({{a}}[i] <= {{a}}[j]) {{tmp}}.push_back({{a}}[i++]); ", "else {{tmp}}.push_back({{a}}[j++]);"]
+        },
+        {
+          id: "ms-drain-left",
+          subtopicId: "sort-merge",
+          tier: 2,
+          pool: { a: ["a", "nums"], tmp: ["tmp", "buf"] },
+          givenTpl: "vector<int> {{a}}, vector<int> {{tmp}}, int i, int mid",
+          promptTpl: "Write the while loop draining leftover left-half elements while i <= mid into {{tmp}} (use push_back).",
+          chunkTpls: ["while (i <= mid) ", "{{tmp}}.push_back({{a}}[i++]);"]
+        },
+        {
+          id: "ms-drain-right",
+          subtopicId: "sort-merge",
+          tier: 2,
+          pool: { a: ["a", "nums"], tmp: ["tmp", "buf"] },
+          givenTpl: "vector<int> {{a}}, vector<int> {{tmp}}, int j, int r",
+          promptTpl: "Write the while loop draining leftover right-half elements while j <= r into {{tmp}} (use push_back).",
+          chunkTpls: ["while (j <= r) ", "{{tmp}}.push_back({{a}}[j++]);"]
         },
         {
           id: "ms-split-calls",
           subtopicId: "sort-merge",
           tier: 3,
           pool: { fn: ["mergeSort", "ms"], a: ["a", "nums"] },
-          promptTpl: "Write the two recursive {{fn}} calls splitting [l, r] at mid.",
+          givenTpl: "vector<int> {{a}}, int l, int mid, int r",
+          promptTpl: "Call {{fn}} recursively on left half [l, mid] and then right half [mid + 1, r] (on one line).",
           chunkTpls: ["{{fn}}({{a}}, l, mid); ", "{{fn}}({{a}}, mid + 1, r);"]
+        },
+        {
+          id: "ms-copy-back",
+          subtopicId: "sort-merge",
+          tier: 3,
+          pool: { a: ["a", "nums"], tmp: ["tmp", "buf"] },
+          givenTpl: "vector<int> {{a}}, vector<int> {{tmp}}, int l",
+          promptTpl: "Copy every element from {{tmp}} back into {{a}} starting at index l using int k from 0 to (int){{tmp}}.size() - 1.",
+          chunkTpls: ["for (int k = 0; k < (int){{tmp}}.size(); k++) ", "{{a}}[l + k] = {{tmp}}[k];"]
+        },
+        {
+          id: "ms-inv-count-else",
+          subtopicId: "sort-merge",
+          tier: 3,
+          pool: { a: ["a", "nums"], tmp: ["tmp", "buf"], cnt: ["inv", "cnt"] },
+          givenTpl: "vector<int> {{a}}, vector<int> {{tmp}}, int i, int j, int mid, int {{cnt}}",
+          promptTpl: "When {{a}}[i] > {{a}}[j], push {{a}}[j++] to {{tmp}} and add remaining left count (mid - i + 1) to {{cnt}}.",
+          chunkTpls: ["else { {{tmp}}.push_back({{a}}[j++]); ", "{{cnt}} += mid - i + 1; }"]
         }
       ]
     },
@@ -197,8 +403,8 @@ export const TOPIC_02_SORTING = {
       title: "Quick Sort & STL sort",
       flashcard: {
         syntax: "sort(v.begin(), v.end()); | sort(v.begin(), v.end(), greater<int>());",
-        gotcha: "Custom comparator MUST use strict < or > (never <= or >=) to avoid UB/crash.",
-        useCase: "Fast in-place sorting, custom pair/interval ordering."
+        gotcha: "Custom comparators must enforce strict weak ordering (< or >, never <= or >=) to avoid UB.",
+        useCase: "Fast in-place sorting, Lomuto partition, and custom pair/struct ordering."
       },
       blueprints: [
         {
@@ -206,24 +412,55 @@ export const TOPIC_02_SORTING = {
           subtopicId: "sort-quick-stl",
           tier: 1,
           pool: { v: ["v", "nums", "a", "arr"] },
-          promptTpl: "Sort vector {{v}} in ascending order using STL sort.",
+          givenTpl: "vector<int> {{v}}",
+          promptTpl: "Sort vector {{v}} in place in ascending order (use sort).",
           chunkTpls: ["sort(", "{{v}}.begin(), ", "{{v}}.end());"]
+        },
+        {
+          id: "stl-sort-range",
+          subtopicId: "sort-quick-stl",
+          tier: 1,
+          pool: { v: ["v", "nums", "a"], k: ["k", "m"] },
+          givenTpl: "vector<int> {{v}}, int {{k}}",
+          promptTpl: "Sort only the first {{k}} elements of vector {{v}} ascending (use {{v}}.begin() + {{k}}).",
+          chunkTpls: ["sort({{v}}.begin(), ", "{{v}}.begin() + {{k}});"]
+        },
+        {
+          id: "qs-pivot-pick",
+          subtopicId: "sort-quick-stl",
+          tier: 1,
+          pool: { a: ["a", "nums", "arr"], p: ["pivot", "p"] },
+          givenTpl: "vector<int> {{a}}, int r",
+          promptTpl: "Declare int {{p}} initialized to the rightmost element {{a}}[r] for Lomuto partition.",
+          chunkTpls: ["int {{p}} = ", "{{a}}[r];"]
         },
         {
           id: "stl-sort-desc",
           subtopicId: "sort-quick-stl",
           tier: 2,
           pool: { v: ["v", "nums", "a"] },
-          promptTpl: "Sort vector<int> {{v}} in descending order using greater<int>().",
-          chunkTpls: ["sort({{v}}.begin(), ", "{{v}}.end(), ", "greater<int>());"]
+          givenTpl: "vector<int> {{v}}",
+          promptTpl: "Sort vector<int> {{v}} in place in descending order (use greater<int>()).",
+          chunkTpls: ["sort({{v}}.begin(), ", "{{v}}.end(), ", "greater<int>());"],
+          chunkAltsTpls: [null, null, ["greater<>());"]]
         },
         {
           id: "qs-lomuto-swap",
           subtopicId: "sort-quick-stl",
           tier: 2,
           pool: { a: ["a", "nums"], p: ["pivot", "p"] },
-          promptTpl: "In Lomuto partition, if {{a}}[j] <= {{p}}, swap {{a}}[i++] with {{a}}[j].",
+          givenTpl: "vector<int> {{a}}, int i, int j, int {{p}}",
+          promptTpl: "In Lomuto partition, if {{a}}[j] <= {{p}}, swap {{a}}[i++] with {{a}}[j] (single line).",
           chunkTpls: ["if ({{a}}[j] <= {{p}}) ", "swap({{a}}[i++], ", "{{a}}[j]);"]
+        },
+        {
+          id: "stl-is-sorted",
+          subtopicId: "sort-quick-stl",
+          tier: 2,
+          pool: { v: ["v", "nums", "a"], ok: ["ok", "sorted"] },
+          givenTpl: "vector<int> {{v}}",
+          promptTpl: "Declare bool {{ok}} storing whether vector {{v}} is sorted ascending (use is_sorted).",
+          chunkTpls: ["bool {{ok}} = ", "is_sorted({{v}}.begin(), ", "{{v}}.end());"]
         },
         {
           id: "stl-sort-lambda",
@@ -231,11 +468,38 @@ export const TOPIC_02_SORTING = {
           tier: 3,
           pool: { vp: ["vp", "intervals", "edges"], field: ["first", "second"] },
           flipPool: "ORDER_FLIPS",
-          promptTpl: "Sort pair vector {{vp}} by .{{field}} in {{dirWord}} order using a lambda.",
+          givenTpl: "vector<pair<int, int>> {{vp}}",
+          promptTpl: "Sort {{vp}} in place by .{{field}} {{dirWord}} (use a lambda with const auto& a, const auto& b).",
           chunkTpls: [
             "sort({{vp}}.begin(), {{vp}}.end(), ",
             "[](const auto& a, const auto& b){ ",
             "return a.{{field}} {{op}} b.{{field}}; });"
+          ]
+        },
+        {
+          id: "stl-sort-abs-lambda",
+          subtopicId: "sort-quick-stl",
+          tier: 3,
+          pool: { v: ["nums", "a", "v"] },
+          givenTpl: "vector<int> {{v}}",
+          promptTpl: "Sort {{v}} in place by ascending absolute value (use a lambda with int a, int b and abs).",
+          chunkTpls: [
+            "sort({{v}}.begin(), {{v}}.end(), ",
+            "[](int a, int b){ ",
+            "return abs(a) < abs(b); });"
+          ]
+        },
+        {
+          id: "stl-sort-len-lambda",
+          subtopicId: "sort-quick-stl",
+          tier: 3,
+          pool: { v: ["words", "strs", "v"] },
+          givenTpl: "vector<string> {{v}}",
+          promptTpl: "Sort string vector {{v}} in place by ascending length (use a lambda with const string& a, const string& b).",
+          chunkTpls: [
+            "sort({{v}}.begin(), {{v}}.end(), ",
+            "[](const string& a, const string& b){ ",
+            "return a.size() < b.size(); });"
           ]
         }
       ]
@@ -249,7 +513,8 @@ export const TOPIC_02_SORTING = {
         subtopicId: "sort-insertion",
         isBoss: true,
         tier: 2,
-        promptTpl: "Write the inner shift loop of Insertion Sort for index i in array a.",
+        givenTpl: "vector<int> a, int i",
+        promptTpl: "Declare int key = a[i], j = i - 1; shift elements right while j >= 0 && a[j] > key, then place key at a[j + 1].",
         chunkTpls: [
           "int key = a[i], j = i - 1;\n",
           "while (j >= 0 && a[j] > key) { a[j + 1] = a[j]; j--; }\n",
@@ -262,10 +527,39 @@ export const TOPIC_02_SORTING = {
         subtopicId: "sort-quick-stl",
         isBoss: true,
         tier: 2,
-        promptTpl: "Sort vector<int> nums descending, then print its largest element.",
+        givenTpl: "vector<int> nums (non-empty)",
+        promptTpl: "Sort nums in place descending (use greater<int>()), then declare int mx = nums[0].",
         chunkTpls: [
           "sort(nums.begin(), nums.end(), greater<int>());\n",
           "int mx = nums[0];"
+        ]
+      },
+      {
+        id: "boss-sort-light-3",
+        topicId: "02_sorting",
+        subtopicId: "sort-merge",
+        isBoss: true,
+        tier: 2,
+        givenTpl: "vector<int> a, int l, int r",
+        promptTpl: "Return early if l >= r, declare int mid using l + (r - l) / 2, then call mergeSort on both halves.",
+        chunkTpls: [
+          "if (l >= r) return;\n",
+          "int mid = l + (r - l) / 2;\n",
+          "mergeSort(a, l, mid); mergeSort(a, mid + 1, r);"
+        ]
+      },
+      {
+        id: "boss-sort-light-4",
+        topicId: "02_sorting",
+        subtopicId: "sort-selection",
+        isBoss: true,
+        tier: 2,
+        givenTpl: "vector<int> a, int i, int n",
+        promptTpl: "Initialize int minIdx = i, scan j from i + 1 to n - 1 updating minIdx when a[j] < a[minIdx], then swap a[i] and a[minIdx].",
+        chunkTpls: [
+          "int minIdx = i;\n",
+          "for (int j = i + 1; j < n; j++) if (a[j] < a[minIdx]) minIdx = j;\n",
+          "swap(a[i], a[minIdx]);"
         ]
       }
     ],
@@ -276,13 +570,14 @@ export const TOPIC_02_SORTING = {
         subtopicId: "sort-selection",
         isBoss: true,
         tier: 3,
-        promptTpl: "Write the full Selection Sort outer and inner loops for vector a of size n.",
+        givenTpl: "vector<int> a, int n",
+        promptTpl: "Write full Selection Sort: outer loop i from 0 to n - 2, init int minIdx = i, inner loop j from i + 1 to n - 1 updating minIdx if a[j] < a[minIdx], then swap(a[i], a[minIdx]).",
         chunkTpls: [
           "for (int i = 0; i < n - 1; i++) {\n",
-          "    int minIdx = i;\n",
-          "    for (int j = i + 1; j < n; j++)\n",
-          "        if (a[j] < a[minIdx]) minIdx = j;\n",
-          "    swap(a[i], a[minIdx]);\n",
+          "  int minIdx = i;\n",
+          "  for (int j = i + 1; j < n; j++)\n",
+          "    if (a[j] < a[minIdx]) minIdx = j;\n",
+          "  swap(a[i], a[minIdx]);\n",
           "}"
         ]
       },
@@ -292,14 +587,49 @@ export const TOPIC_02_SORTING = {
         subtopicId: "sort-bubble",
         isBoss: true,
         tier: 3,
-        promptTpl: "Write Bubble Sort with early-exit swapped flag for vector a of size n.",
+        givenTpl: "vector<int> a, int n",
+        promptTpl: "Write Bubble Sort with early exit: outer loop i < n - 1, bool swapped = false, inner loop j < n - i - 1 swapping adjacent inversions and setting swapped = true, then break if !swapped.",
         chunkTpls: [
           "for (int i = 0; i < n - 1; i++) {\n",
-          "    bool swapped = false;\n",
-          "    for (int j = 0; j < n - i - 1; j++)\n",
-          "        if (a[j] > a[j + 1]) { swap(a[j], a[j + 1]); swapped = true; }\n",
-          "    if (!swapped) break;\n",
+          "  bool swapped = false;\n",
+          "  for (int j = 0; j < n - i - 1; j++)\n",
+          "    if (a[j] > a[j + 1]) { swap(a[j], a[j + 1]); swapped = true; }\n",
+          "  if (!swapped) break;\n",
           "}"
+        ]
+      },
+      {
+        id: "boss-sort-hard-3",
+        topicId: "02_sorting",
+        subtopicId: "sort-quick-stl",
+        isBoss: true,
+        tier: 3,
+        givenTpl: "vector<int> a, int l, int r",
+        promptTpl: "Write Lomuto partition: pivot = a[r], i = l, loop j from l to r - 1 swapping a[i++] and a[j] if a[j] <= pivot, then swap a[i] and a[r] and return i.",
+        chunkTpls: [
+          "int pivot = a[r], i = l;\n",
+          "for (int j = l; j < r; j++)\n",
+          "  if (a[j] <= pivot) swap(a[i++], a[j]);\n",
+          "swap(a[i], a[r]);\n",
+          "return i;"
+        ]
+      },
+      {
+        id: "boss-sort-hard-4",
+        topicId: "02_sorting",
+        subtopicId: "sort-merge",
+        isBoss: true,
+        tier: 3,
+        givenTpl: "vector<int> a, vector<int> tmp, int l, int mid, int r",
+        promptTpl: "Merge sorted halves [l, mid] and [mid + 1, r] into tmp using i = l, j = mid + 1, and drain both remaining halves.",
+        chunkTpls: [
+          "int i = l, j = mid + 1;\n",
+          "while (i <= mid && j <= r) {\n",
+          "  if (a[i] <= a[j]) tmp.push_back(a[i++]);\n",
+          "  else tmp.push_back(a[j++]);\n",
+          "}\n",
+          "while (i <= mid) tmp.push_back(a[i++]);\n",
+          "while (j <= r) tmp.push_back(a[j++]);"
         ]
       }
     ]

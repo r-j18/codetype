@@ -293,6 +293,8 @@ body {
   top: calc(100% + 8px);
   right: 0;
   min-width: 224px;
+  max-height: 62vh;
+  overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: var(--radius-md);
@@ -368,6 +370,9 @@ body {
 #stats-view.view-panel {
   justify-content: flex-start;
   padding-top: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .placeholder-panel {
@@ -577,6 +582,29 @@ body {
 .task-pb {
   margin-left: auto;
   color: var(--text-sub);
+}
+
+.task-given {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-sub);
+  overflow-wrap: anywhere;
+  margin-bottom: -6px;
+}
+
+.task-given-label {
+  color: var(--text-muted);
+  margin-right: 6px;
+  user-select: none;
+}
+
+.task-given code {
+  font-family: inherit;
+  color: #9a9b9f;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 1px 6px;
+  border-radius: 4px;
 }
 
 .task-prompt {
@@ -965,6 +993,23 @@ kbd {
   padding-top: 2px;
 }
 
+.footer-style-note {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.footer-style-note code {
+  font-family: inherit;
+  color: #8f9196;
+}
+
+@media (max-width: 640px) {
+  .footer-style-note {
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 @media (max-width: 960px) {
   .control-bar {
     max-width: 100%;
@@ -1062,6 +1107,11 @@ kbd {
 @media (max-width: 640px) {
   .code-display {
     font-size: 1.15rem;
+  }
+  .task-given {
+    font-size: 0.72rem;
+    line-height: 1.4;
+    margin-bottom: -4px;
   }
   .task-prompt {
     font-size: 1.1rem;
