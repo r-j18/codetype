@@ -1305,3 +1305,13 @@ kbd {
   font-size: 0.74rem;
   color: var(--text-sub, #646669);
 }
+
+.touch-pause-btn {
+  display: none;
+}
+
+@media (max-width: 1180px), (pointer: coarse) {
+  .touch-pause-btn:not(.hidden) {
+    display: inline-flex;
+  }
+}

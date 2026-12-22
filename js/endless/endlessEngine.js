@@ -218,6 +218,7 @@ export class EndlessEngine {
           <button class="btn-secondary" id="endless-pause-resume">Resume (Esc)</button>
           ${canShowFlashcard ? `<button class="btn-secondary" id="endless-pause-flashcard">Show Flashcard</button>` : ""}
           ${this.currentTopicId ? `<button class="btn-secondary" id="endless-pause-restart">Restart Topic</button>` : ""}
+          <button class="btn-secondary" data-pause-nav="home">Home</button>
           <button class="btn-secondary" data-pause-nav="blitz">Blitz</button>
           <button class="btn-secondary" data-pause-nav="library">Library</button>
           <button class="btn-secondary" data-pause-nav="stats">Stats</button>

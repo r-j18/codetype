@@ -19,6 +19,12 @@ initAccountModal({
   onToast: (msg) => showToast(msg)
 });
 
+const touchPauseBtn = document.getElementById("touch-pause-btn");
+touchPauseBtn?.addEventListener("click", () => {
+  if (activeView === "endless") endlessEngine.pause();
+  else if (activeView === "blitz") blitzEngine.pause();
+});
+
 const el = {
   homeView: document.getElementById("home-view"),
   endlessView: document.getElementById("endless-view"),
@@ -288,12 +294,16 @@ function switchView(view, options = {}) {
   el.blitzControls.classList.toggle("hidden", view !== "blitz");
   el.endlessControls.classList.toggle("hidden", view !== "endless");
 
+  const touchPauseBtnEl = document.getElementById("touch-pause-btn");
+  if (touchPauseBtnEl) {
+    touchPauseBtnEl.classList.toggle("hidden", view !== "endless" && view !== "blitz");
+  }
   if (view === "home") {
     el.brandBadge.textContent = "C++";
     if (prevView !== null) animateDirectionalEnter(el.homeView, "left", "view");
   } else if (view === "endless") {
     el.brandBadge.textContent = "ENDLESS";
-    endlessEngine.mount();
+    if (prevView !== null) endlessEngine.restartTopic();
     endlessEngine.activate();
     if (prevView !== null) animateDirectionalEnter(el.endlessView, direction, "view");
   } else if (view === "blitz") {

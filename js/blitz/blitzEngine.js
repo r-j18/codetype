@@ -375,6 +375,7 @@ export class BlitzEngine {
         <div class="endless-pause-actions">
           <button class="btn-secondary" id="blitz-pause-resume">Resume (Esc)</button>
           <button class="btn-secondary" id="blitz-pause-restart">Restart Run</button>
+          <button class="btn-secondary" data-pause-nav="home">Home</button>
           <button class="btn-secondary" data-pause-nav="endless">Endless</button>
           <button class="btn-secondary" data-pause-nav="library">Library</button>
           <button class="btn-secondary" data-pause-nav="stats">Stats</button>
