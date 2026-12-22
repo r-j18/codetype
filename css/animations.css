@@ -1,0 +1,373 @@
+/* CodeType Motion System — Monkeytype-speed GPU-only transitions */
+
+:root {
+  --ease-out-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-exit: 140ms;
+  --dur-sub: 170ms;
+  --dur-med: 180ms;
+  --dur-view: 200ms;
+}
+
+/* ---- Top Bar & Mode Sliding Active Pill ---- */
+#nav-tabs,
+#mode-selector {
+  position: relative;
+}
+
+#nav-tabs .ctrl-btn,
+#mode-selector .ctrl-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  transition: color 150ms var(--ease-out-smooth);
+}
+
+.nav-sliding-pill {
+  display: none;
+}
+
+.nav-sliding-pill.is-ready {
+  opacity: 1;
+}
+
+/* ---- Directional View Slide (200ms, ±18px) ---- */
+@keyframes ct-view-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ct-view-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.view-enter-right {
+  animation: ct-view-in-right var(--dur-view) var(--ease-out-smooth) both;
+}
+
+.view-enter-left {
+  animation: ct-view-in-left var(--dur-view) var(--ease-out-smooth) both;
+}
+
+/* ---- Sub-View Drill-Down & Sub-Tab Slide (170ms, ±14px) ---- */
+@keyframes ct-sub-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ct-sub-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.sub-enter-right {
+  animation: ct-sub-in-right var(--dur-sub) var(--ease-out-smooth) both;
+}
+
+.sub-enter-left {
+  animation: ct-sub-in-left var(--dur-sub) var(--ease-out-smooth) both;
+}
+
+/* ---- Smooth Modals (Enter & Exit) ---- */
+@keyframes ct-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ct-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes ct-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ct-modal-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+}
+
+.endless-pause-backdrop {
+  background: rgba(25, 26, 28, 0.72);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out-smooth);
+  will-change: opacity;
+}
+
+.endless-pause-backdrop .endless-pause-card {
+  opacity: 0;
+  transform: scale(0.94) translateY(12px);
+  transition:
+    transform 210ms var(--ease-out-smooth),
+    opacity 180ms var(--ease-out-smooth);
+  will-change: transform, opacity;
+}
+
+.endless-pause-backdrop.is-open {
+  opacity: 1;
+}
+
+.endless-pause-backdrop.is-open .endless-pause-card {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+
+.endless-pause-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.endless-pause-backdrop.is-closing .endless-pause-card {
+  opacity: 0;
+  transform: scale(0.96) translateY(8px);
+}
+
+.modal-backdrop {
+  background: rgba(25, 26, 28, 0.72);
+  backdrop-filter: blur(4px);
+  animation: ct-backdrop-in 160ms var(--ease-out-smooth) both;
+}
+
+.modal-backdrop .modal-card {
+  animation: ct-modal-in var(--dur-view) var(--ease-out-smooth) both;
+  will-change: transform, opacity;
+}
+
+.modal-backdrop.is-closing {
+  animation: ct-backdrop-out var(--dur-exit) var(--ease-out-smooth) forwards;
+  pointer-events: none;
+}
+
+.modal-backdrop.is-closing .modal-card {
+  animation: ct-modal-out var(--dur-exit) var(--ease-out-smooth) forwards;
+}
+
+/* ---- Flashcard Enter & Exit ---- */
+@keyframes ct-fc-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ct-fc-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.fc-enter {
+  animation: ct-fc-in var(--dur-med) var(--ease-out-smooth) both;
+  will-change: transform, opacity;
+}
+
+.fc-exit {
+  animation: ct-fc-out var(--dur-exit) var(--ease-out-smooth) forwards;
+  pointer-events: none;
+}
+
+/* ---- Library Spoiler Pill & Smooth Unblur ---- */
+@keyframes ct-pill-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.lib-spoiler-warning {
+  animation: ct-pill-pop 170ms var(--ease-out-smooth) both;
+}
+
+.lib-flashcard-wrap .flashcard-rows {
+  transition: filter 200ms var(--ease-out-smooth), opacity 200ms var(--ease-out-smooth);
+}
+
+.lib-flashcard-wrap.just-revealed .flashcard-rows {
+  animation: ct-fc-in 200ms var(--ease-out-smooth) both;
+}
+
+/* ---- Quick Practice / Reattempt Overlay ---- */
+.practice-enter {
+  animation: ct-modal-in var(--dur-view) var(--ease-out-smooth) both;
+}
+
+.practice-exit {
+  animation: ct-modal-out var(--dur-exit) var(--ease-out-smooth) forwards;
+  pointer-events: none;
+}
+
+/* ---- Custom Dropdown Menu Pop ---- */
+@keyframes ct-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ct-menu-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.ct-dropdown-menu.is-opening {
+  animation: ct-menu-in 170ms var(--ease-out-smooth) both;
+}
+
+.ct-dropdown-menu.is-closing {
+  animation: ct-menu-out 130ms var(--ease-out-smooth) forwards;
+  pointer-events: none;
+}
+
+/* ---- Floating Bottom-Center Toasts ---- */
+.ct-toast-host {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 120;
+  pointer-events: none;
+}
+
+@keyframes ct-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ct-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+.ct-toast {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 9px 16px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  animation: ct-toast-in var(--dur-med) var(--ease-out-smooth) both;
+  will-change: transform, opacity;
+}
+
+.ct-toast.success {
+  border-color: rgba(126, 200, 126, 0.35);
+  color: var(--success);
+}
+
+.ct-toast.warn {
+  border-color: rgba(226, 183, 20, 0.38);
+  color: var(--accent);
+}
+
+.ct-toast.error {
+  border-color: rgba(202, 71, 84, 0.42);
+  color: var(--error);
+}
+
+.ct-toast.is-closing {
+  animation: ct-toast-out 160ms var(--ease-out-smooth) forwards;
+}
+
+/* ---- Reduced Motion Support ---- */
+@media (prefers-reduced-motion: reduce) {
+  .nav-sliding-pill,
+  .view-enter-right,
+  .view-enter-left,
+  .sub-enter-right,
+  .sub-enter-left,
+  .modal-backdrop,
+  .modal-backdrop .modal-card,
+  .endless-pause-backdrop,
+  .endless-pause-backdrop .endless-pause-card,
+  .fc-enter,
+  .fc-exit,
+  .lib-spoiler-warning,
+  .lib-flashcard-wrap .flashcard-rows,
+  .lib-flashcard-wrap.just-revealed .flashcard-rows,
+  .practice-enter,
+  .practice-exit,
+  .ct-toast {
+    animation: none !important;
+    transition: none !important;
+  }
+}

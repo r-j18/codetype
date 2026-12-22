@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeType — C++ DSA Trainer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/variables.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/endless.css" />
+  <link rel="stylesheet" href="css/library.css" />
+  <link rel="stylesheet" href="css/stats.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand" id="brand-reset" title="Restart (Esc)">
+        <span class="brand-icon">&lt;/&gt;</span>
+        <span class="brand-name">code<span class="accent">type</span></span>
+        <span class="brand-badge" id="brand-badge">C++</span>
+      </div>
+
+      <nav class="control-bar" aria-label="Primary Navigation">
+        <!-- Primary View Tabs (fixed position across all views) -->
+        <div class="control-group" id="nav-tabs" role="tablist" aria-label="Views">
+          <div class="nav-sliding-pill" id="nav-pill" aria-hidden="true"></div>
+          <button class="ctrl-btn" role="tab" aria-selected="false" data-view="endless">endless</button>
+          <button class="ctrl-btn active" role="tab" aria-selected="true" data-view="blitz">blitz</button>
+          <button class="ctrl-btn" role="tab" aria-selected="false" data-view="library">library</button>
+          <button class="ctrl-btn" role="tab" aria-selected="false" data-view="stats">stats</button>
+        </div>
+
+        <span class="divider"></span>
+
+        <!-- Top Bar Rank Pill -->
+        <button class="rank-pill" id="top-rank-pill" type="button" title="View Rank & Stats">
+          <span class="rank-pill-icon" id="top-rank-icon">
+            <img class="rank-pill-img" id="top-rank-img" src="assets/ranks/iron.png" alt="Iron" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block';" />
+            <span class="rank-pill-dot" id="top-rank-dot" style="display:none;background:#8b8d91;"></span>
+          </span>
+          <span class="rank-pill-text" id="top-rank-text">Iron · 0 RR</span>
+          <span class="rank-delta-pop hidden" id="top-rank-delta"></span>
+        </button>
+
+        <span class="divider"></span>
+
+        <!-- Global Sound Toggle -->
+        <div class="control-group" id="toggles">
+          <button class="ctrl-btn active sound-btn" id="toggle-sound" title="Toggle sound effects (Ctrl+M)">
+            sound: <span id="sound-state">on</span>
+          </button>
+          <button class="ctrl-btn account-btn" id="account-btn" type="button" title="Account & Cloud Sync">
+            <span class="account-avatar hidden" id="account-avatar"></span>
+            <span id="account-label">Sign in</span>
+            <span class="account-sync-dot hidden" id="account-sync-dot" data-status="guest"></span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Secondary Mode-Specific Control Bar -->
+    <div class="sub-bar" id="sub-bar">
+      <!-- Context-Aware Endless Controls -->
+      <div class="control-group sub-controls hidden" id="endless-controls" role="group" aria-label="Endless Controls">
+        <span class="ctrl-meta" id="endless-band-indicator">band 1</span>
+      </div>
+    </div>
+
+    <!-- Home View -->
+    <main class="view-panel" id="home-view" aria-label="Home">
+      <div class="home-container">
+        <div class="home-hero">
+          <h1 class="home-title"><span class="accent">&lt;/&gt;</span> code<span class="accent">type</span></h1>
+          <p class="home-subtitle">C++ DSA &amp; STL Muscle Memory Trainer</p>
+        </div>
+        <div class="home-cards">
+          <button type="button" class="home-card" data-home-nav="endless">
+            <svg class="home-card-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/>
+            </svg>
+            <span class="home-card-title">Endless</span>
+            <span class="home-card-desc">Banded mastery &amp; flashcards</span>
+          </button>
+          <button type="button" class="home-card" data-home-nav="blitz">
+            <svg class="home-card-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+            <span class="home-card-title">Blitz</span>
+            <span class="home-card-desc">60s speed &amp; infinite drills</span>
+          </button>
+          <button type="button" class="home-card" data-home-nav="library">
+            <svg class="home-card-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+            <span class="home-card-title">Library</span>
+            <span class="home-card-desc">Topics, cards &amp; practice</span>
+          </button>
+          <button type="button" class="home-card" data-home-nav="stats">
+            <svg class="home-card-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6" y1="20" x2="6" y2="14"/>
+            </svg>
+            <span class="home-card-title">Stats</span>
+            <span class="home-card-desc">Accuracy, times &amp; history</span>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Endless Mode View (Phase 3) -->
+    <main class="view-panel hidden" id="endless-view" aria-label="Endless Mode">
+      <div class="placeholder-panel">
+        <p class="results-eyebrow">ENDLESS MODE</p>
+        <h2 class="results-title">Coming in Phase 3</h2>
+        <p class="placeholder-copy">Banded progression, 5s flashcards, hardstop chunk validation, multiline boss auto-flow, and remediation gate.</p>
+      </div>
+    </main>
+
+    <!-- Main Blitz Arena -->
+    <main class="arena" id="arena-view" aria-label="Blitz Mode">
+      <!-- Live Metrics HUD -->
+      <section class="hud" aria-label="Live Metrics">
+        <div class="hud-stat primary">
+          <span class="hud-value" id="hud-timer">60</span>
+          <span class="hud-label" id="hud-timer-label">sec</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-value" id="hud-tasks">0</span>
+          <span class="hud-label">tasks</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-value" id="hud-tpm">0.0</span>
+          <span class="hud-label">tasks/min</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-value" id="hud-wpm">0</span>
+          <span class="hud-label">wpm</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-value" id="hud-acc">100%</span>
+          <span class="hud-label">acc</span>
+        </div>
+
+        <!-- Blitz Controls aligned beside HUD metrics -->
+        <div class="control-group sub-controls hud-controls hidden" id="blitz-controls" role="group" aria-label="Blitz Controls">
+          <div class="control-group" id="mode-selector" role="group" aria-label="Mode">
+            <div class="nav-sliding-pill" id="mode-pill" aria-hidden="true"></div>
+            <button class="ctrl-btn active" data-mode="blitz">60s</button>
+            <button class="ctrl-btn" data-mode="infinite">infinite</button>
+          </div>
+          <span class="divider"></span>
+          <div class="ct-dropdown" id="blitz-scope-dropdown">
+            <button class="ct-dropdown-trigger" id="blitz-scope-trigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+              <span class="ct-dropdown-label" id="blitz-scope-label">All Topics (1–5)</span>
+              <svg class="ct-dropdown-chevron" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+                <path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <div class="ct-dropdown-menu hidden" id="blitz-scope-menu" role="listbox" aria-label="Topic Scope"></div>
+          </div>
+          <span class="divider"></span>
+          <button class="ctrl-btn" id="toggle-ghost" title="Toggle light grey ghost answer (Ctrl+G)">
+            ghost: <span id="ghost-state">off</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Task Card -->
+      <section class="task-stage">
+        <div class="task-meta">
+          <span class="task-tag" id="task-category">C++</span>
+          <span class="task-tag subtle" id="blitz-round-badge">Round 1 · T1 Focus</span>
+          <button class="action-link" id="btn-reset-round" title="Reset Blitz difficulty back to Round 1">reset round</button>
+          <span class="task-mode-pill hidden" id="revision-mode-pill">REVISION MODE</span>
+          <span class="task-pb" id="task-pb">PB: —</span>
+        </div>
+
+        <h1 class="task-prompt" id="task-prompt">Loading task...</h1>
+
+        <div class="hint-banner hidden" id="hint-banner">
+          <span class="hint-label">hint:</span>
+          <code id="hint-text"></code>
+        </div>
+
+        <!-- Monkeytype-style Typing Box -->
+        <div class="code-box" id="code-box" tabindex="0">
+          <div class="code-display" id="code-display" aria-hidden="true"></div>
+          <div class="caret" id="caret"></div>
+          <textarea
+            id="hidden-input"
+            class="hidden-input"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-label="Code typing input"
+          ></textarea>
+          <div class="focus-overlay hidden" id="focus-overlay">
+            <span>Click or press any key to focus</span>
+          </div>
+        </div>
+
+        <div class="task-actions">
+          <button class="action-link" id="btn-hint" title="Ctrl + H">
+            <kbd>Ctrl</kbd>+<kbd>H</kbd> hint
+          </button>
+          <button class="action-link" id="btn-skip" title="Alt + S or Ctrl + →">
+            <kbd>Alt</kbd>+<kbd>S</kbd> skip
+          </button>
+          <button class="action-link" id="btn-restart" title="Esc">
+            <kbd>Esc</kbd> restart
+          </button>
+          <button class="action-link hidden" id="btn-finish" title="End infinite session and view summary">
+            finish
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Results & Revision Sheet View -->
+    <section class="results-view hidden" id="results-view">
+      <div class="results-header">
+        <div>
+          <p class="results-eyebrow" id="results-subtitle">60s BLITZ COMPLETE · C++</p>
+          <h2 class="results-title">Session Summary</h2>
+        </div>
+        <div class="pb-badge hidden" id="new-pb-badge">NEW PERSONAL BEST</div>
+      </div>
+
+      <div class="results-grid">
+        <div class="result-card accent-card">
+          <span class="res-label">tasks / min</span>
+          <span class="res-value" id="res-tpm">0.0</span>
+        </div>
+        <div class="result-card accent-card">
+          <span class="res-label">wpm</span>
+          <span class="res-value" id="res-wpm">0</span>
+        </div>
+        <div class="result-card">
+          <span class="res-label">tasks solved</span>
+          <span class="res-value" id="res-tasks">0</span>
+        </div>
+        <div class="result-card">
+          <span class="res-label">accuracy</span>
+          <span class="res-value" id="res-acc">100%</span>
+        </div>
+      </div>
+
+      <div class="results-actions">
+        <button class="btn-primary" id="btn-play-again">Next 60s Blitz (Esc)</button>
+        <button class="btn-secondary hidden" id="btn-practice-missed">Practice Missed Only</button>
+      </div>
+
+      <!-- Revision Sheet -->
+      <div class="revision-section">
+        <div class="revision-header">
+          <h3>Revision Sheet</h3>
+          <span class="revision-sub" id="revision-sub">Skipped, hinted, high-error, or slowest tasks</span>
+        </div>
+        <div class="revision-list" id="revision-list"></div>
+      </div>
+    </section>
+
+    <!-- Shared Practice / Reattempt Overlay View (Phase 4) -->
+    <main class="view-panel hidden" id="practice-view" aria-label="Practice Runner"></main>
+
+    <!-- Library View (Phase 4) -->
+    <section class="view-panel hidden" id="library-view" aria-label="Library"></section>
+
+    <!-- Stats View (Phase 5) -->
+    <section class="view-panel hidden" id="stats-view" aria-label="Stats"></section>
+
+    <footer class="footer">
+      <span><kbd>Ctrl</kbd>+<kbd>G</kbd> toggle ghost</span>
+      <span><kbd>Ctrl</kbd>+<kbd>H</kbd> hint</span>
+      <span><kbd>Enter</kbd> / <kbd>Alt</kbd>+<kbd>S</kbd> skip</span>
+      <span><kbd>Ctrl</kbd>+<kbd>M</kbd> sound</span>
+      <span><kbd>Esc</kbd> pause</span>
+    </footer>
+  </div>
+
+  <div class="ct-toast-host" id="toast-host" aria-live="polite"></div>
+
+  <!-- Account / Firebase Auth Modal -->
+  <div class="modal-backdrop hidden" id="account-modal" role="dialog" aria-modal="true" aria-labelledby="account-modal-title">
+    <div class="account-modal-card">
+      <div class="account-modal-header">
+        <h3 id="account-modal-title">Account &amp; Cloud Sync</h3>
+        <button class="account-close-btn" id="account-modal-close" type="button" aria-label="Close">×</button>
+      </div>
+
+      <p class="account-config-notice hidden" id="account-config-notice">
+        Firebase is not configured yet. Add your project keys in <code>js/cloud/firebaseConfig.js</code> to enable sign-in and cloud sync.
+      </p>
+
+      <div id="account-signed-out">
+        <button class="account-btn-primary" id="account-google-btn" type="button">Continue with Google</button>
+        <div class="account-divider"><span>or</span></div>
+        <form class="account-email-form" id="account-email-form">
+          <input id="account-email" type="email" placeholder="Email" autocomplete="email" required />
+          <input id="account-password" type="password" placeholder="Password" autocomplete="current-password" required />
+          <button class="account-btn-secondary" id="account-auth-submit" type="submit">Sign in</button>
+          <div class="account-auth-links">
+            <button class="account-link-btn" id="account-toggle-mode" type="button">Create account</button>
+            <button class="account-link-btn" id="account-forgot-btn" type="button">Forgot password?</button>
+          </div>
+        </form>
+        <p class="account-guest-note">Guest mode saves locally until you sign in.</p>
+      </div>
+
+      <div class="hidden" id="account-signed-in">
+        <div class="account-user-info">
+          <strong id="account-user-name">User</strong>
+          <span id="account-user-email"></span>
+          <span class="account-last-synced" id="account-last-synced"></span>
+        </div>
+        <form class="account-username-form" id="account-username-form">
+          <input id="account-username-input" type="text" maxlength="24" placeholder="Custom username" />
+          <button class="account-btn-secondary" type="submit">Save</button>
+        </form>
+        <div class="account-cloud-actions">
+          <button class="account-btn-primary" id="account-sync-now" type="button">Sync Now</button>
+        </div>
+        <button class="account-btn-danger" id="account-signout-btn" type="button">Sign Out</button>
+      </div>
+
+      <p class="account-status" id="account-status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

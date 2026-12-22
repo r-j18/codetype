@@ -1,0 +1,26 @@
+:root {
+  /* Monkeytype-inspired dark theme */
+  --bg-main: #323437;
+  --bg-sub: #2c2e31;
+  --bg-elevated: #25272a;
+
+  --text-main: #d1d0c5;
+  --text-sub: #646669;
+  --text-muted: #525457;
+
+  --accent: #e2b714;
+  --accent-dim: rgba(226, 183, 20, 0.14);
+
+  --error: #ca4754;
+  --error-extra: #7e2a33;
+  --success: #7ec87e;
+
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --transition-fast: 120ms ease;
+}
