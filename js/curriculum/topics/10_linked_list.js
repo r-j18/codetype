@@ -13,11 +13,44 @@ export const TOPIC_10_LINKED_LIST = {
       id: "ll-traversal-dummy",
       topicId: "10_linked_list",
       title: "Traversal & Dummy Head",
-      flashcard: {
-        syntax: "ListNode dummy(0, head); ListNode* cur = &dummy; | while (cur != nullptr) cur = cur->next;",
-        gotcha: "Always use nullptr (never NULL). Stack-allocated dummy node (ListNode dummy(0, head)) avoids leaks and head-deletion edge cases!",
-        useCase: "Safe traversal, length counting, and head-modifying linked list operations."
-      },
+      flashcards: [
+        {
+          title: "Cursor & Advance",
+          blueprintIds: ["ll-cur-init", "ll-advance"],
+          rows: [
+            { code: "ListNode* cur = head;", note: "start pointer" },
+            { code: "cur = cur->next;", note: "step forward" }
+          ],
+          gotchas: ["Check cur != nullptr before reading cur->next"]
+        },
+        {
+          title: "Walk Until Null",
+          blueprintIds: ["ll-while-not-null", "ll-count-len"],
+          rows: [{ code: "while (cur != nullptr) cur = cur->next;", note: "O(n) scan" }],
+          gotchas: ["Always use nullptr, never NULL"]
+        },
+        {
+          title: "Stack Dummy Head",
+          blueprintIds: ["ll-dummy-setup", "ll-dummy-empty", "ll-ret-dummy-next"],
+          rows: [
+            { code: "ListNode dummy(0, head); ListNode* cur = &dummy;", note: "stack dummy" },
+            { code: "return dummy.next;", note: "real head" }
+          ],
+          gotchas: ["Avoids leaks and head-deletion edge cases"]
+        },
+        {
+          title: "Empty / Single Guard",
+          blueprintIds: ["ll-guard-empty"],
+          rows: [{ code: "if (!head || !head->next) return head;", note: "early exit" }],
+          gotchas: ["Check !head before !head->next"]
+        },
+        {
+          title: "Stop at Tail",
+          blueprintIds: ["ll-find-tail"],
+          rows: [{ code: "while (cur->next != nullptr) cur = cur->next;", note: "stop on last" }],
+          gotchas: ["Guard cur != nullptr before calling this loop"]
+        }
+      ],
       blueprints: [
         {
           id: "ll-cur-init",
@@ -108,11 +141,41 @@ export const TOPIC_10_LINKED_LIST = {
       id: "ll-fast-slow",
       topicId: "10_linked_list",
       title: "Fast & Slow Pointers",
-      flashcard: {
-        syntax: "ListNode* slow = head, *fast = head; while (fast != nullptr && fast->next != nullptr) { slow = slow->next; fast = fast->next->next; }",
-        gotcha: "Check fast != nullptr BEFORE fast->next != nullptr to prevent null dereference!",
-        useCase: "Middle of linked list, cycle detection (Floyd), and cycle entry point."
-      },
+      flashcards: [
+        {
+          title: "Init Slow & Fast",
+          blueprintIds: ["llfs-init", "llfs-first-mid-while"],
+          rows: [{ code: "ListNode* slow = head, *fast = head;", note: "start at head" }],
+          gotchas: ["Start fast = head->next for even-length first middle"]
+        },
+        {
+          title: "Null-Safe Guard",
+          blueprintIds: ["llfs-while", "llfs-no-cycle-ret"],
+          rows: [{ code: "while (fast != nullptr && fast->next != nullptr)", note: "check fast first" }],
+          gotchas: ["Prevents null dereference on odd/empty lists"]
+        },
+        {
+          title: "Step 1× vs 2×",
+          blueprintIds: ["llfs-step", "llfs-cycle-hit", "llfs-cycle-break"],
+          rows: [{ code: "slow = slow->next; fast = fast->next->next;", note: "tortoise & hare" }],
+          gotchas: ["If slow == fast, the list has a cycle"]
+        },
+        {
+          title: "Find Cycle Entry",
+          blueprintIds: ["llfs-entry-loop"],
+          rows: [
+            { code: "slow = head;", note: "reset to head" },
+            { code: "while (slow != fast) { slow = slow->next; fast = fast->next; }", note: "both 1×" }
+          ],
+          gotchas: ["Meeting point is guaranteed to be cycle entry"]
+        },
+        {
+          title: "Lead by n Steps",
+          blueprintIds: ["llfs-nth-lead"],
+          rows: [{ code: "for (int i = 0; i < n; i++) fast = fast->next;", note: "fixed gap" }],
+          gotchas: ["Keeps slow exactly n nodes behind fast"]
+        }
+      ],
       blueprints: [
         {
           id: "llfs-init",
@@ -202,11 +265,41 @@ export const TOPIC_10_LINKED_LIST = {
       id: "ll-reversal",
       topicId: "10_linked_list",
       title: "In-Place Reversal",
-      flashcard: {
-        syntax: "ListNode* nxt = cur->next; cur->next = prev; prev = cur; cur = nxt;",
-        gotcha: "Save nxt = cur->next BEFORE overwriting cur->next = prev, or you lose the rest of the list!",
-        useCase: "Reverse Linked List, Palindrome Linked List, Reverse Nodes in k-Group."
-      },
+      flashcards: [
+        {
+          title: "Init prev & cur",
+          blueprintIds: ["llrev-init", "llrev-ret-prev"],
+          rows: [
+            { code: "ListNode* prev = nullptr, *cur = head;", note: "start state" },
+            { code: "return prev;", note: "new head" }
+          ],
+          gotchas: ["When cur hits nullptr, prev is the new head"]
+        },
+        {
+          title: "Save & Flip Link",
+          blueprintIds: ["llrev-save-nxt", "llrev-rewire", "llrev-save-and-flip"],
+          rows: [{ code: "ListNode* nxt = cur->next; cur->next = prev;", note: "save nxt first" }],
+          gotchas: ["Save nxt BEFORE overwriting cur->next"]
+        },
+        {
+          title: "Advance Pointers",
+          blueprintIds: ["llrev-advance", "llrev-4step"],
+          rows: [{ code: "prev = cur; cur = nxt;", note: "step forward" }],
+          gotchas: ["Move prev BEFORE overwriting cur"]
+        },
+        {
+          title: "Reverse k Nodes",
+          blueprintIds: ["llrev-while-k"],
+          rows: [{ code: "while (cur != nullptr && k-- > 0)", note: "capped loop" }],
+          gotchas: ["Check cur != nullptr first to avoid null deref"]
+        },
+        {
+          title: "Recursive Link Flip",
+          blueprintIds: ["llrev-rec-flip"],
+          rows: [{ code: "head->next->next = head; head->next = nullptr;", note: "post-order" }],
+          gotchas: ["Set head->next = nullptr to break the 2-cycle"]
+        }
+      ],
       blueprints: [
         {
           id: "llrev-init",
@@ -299,11 +392,38 @@ export const TOPIC_10_LINKED_LIST = {
       id: "ll-merge-delete",
       topicId: "10_linked_list",
       title: "Merge Step & Node Deletion",
-      flashcard: {
-        syntax: "cur->next = cur->next->next; | if (l1->val <= l2->val) { tail->next = l1; l1 = l1->next; }",
-        gotcha: "Use a dummy head when deleting or merging so head node updates follow the exact same pointer rule as middle nodes!",
-        useCase: "Merge Two Sorted Lists, Remove Nth Node From End, Delete Duplicates from Sorted List."
-      },
+      flashcards: [
+        {
+          title: "Delete Next Node",
+          blueprintIds: ["llmd-bypass", "llmd-del-match", "llmd-dedup-sorted"],
+          rows: [{ code: "cur->next = cur->next->next;", note: "bypass node" }],
+          gotchas: ["Use a dummy head so head matches middle nodes"]
+        },
+        {
+          title: "Delete Given Node",
+          blueprintIds: ["llmd-del-given-node"],
+          rows: [{ code: "node->val = node->next->val; node->next = node->next->next;", note: "no prev ptr" }],
+          gotchas: ["Only works when node is not the tail"]
+        },
+        {
+          title: "Merge Loop Header",
+          blueprintIds: ["llmd-merge-while"],
+          rows: [{ code: "while (a != nullptr && b != nullptr)", note: "both active" }],
+          gotchas: ["Attach remaining non-null list after loop"]
+        },
+        {
+          title: "Merge Splice Step",
+          blueprintIds: ["llmd-pick-l1", "llmd-merge-step"],
+          rows: [{ code: "if (a->val <= b->val) { tail->next = a; a = a->next; }", note: "take smaller" }],
+          gotchas: ["Advance tail = tail->next after splicing"]
+        },
+        {
+          title: "Attach Remaining Tail",
+          blueprintIds: ["llmd-attach-tail", "llmd-ternary-tail"],
+          rows: [{ code: "tail->next = a ? a : b;", note: "attach non-null" }],
+          gotchas: ["O(1) tail attach — no loop needed"]
+        }
+      ],
       blueprints: [
         {
           id: "llmd-bypass",

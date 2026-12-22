@@ -13,11 +13,59 @@ export const TOPIC_01_STL_BASICS = {
       id: "stl-vectors",
       topicId: "01_stl_basics",
       title: "Vectors",
-      flashcard: {
-        syntax: "vector<int> v(n, 0); | v.push_back(x); | (int)v.size()",
-        gotcha: "Use parens (n, val) for size+fill; braces {n, val} create a 2-element vector. Cast v.size() to (int) before subtracting.",
-        useCase: "Dynamic arrays, frequency counts, DP tables, and resizable result lists."
-      },
+      flashcards: [
+        {
+          title: "Append",
+          blueprintIds: ["vec-push"],
+          rows: [{ code: "v.push_back(x);", note: "append · O(1)" }],
+          gotchas: ["Use emplace_back(x) or push_back(x) for end insert"]
+        },
+        {
+          title: "Vector Size",
+          blueprintIds: ["vec-size"],
+          rows: [{ code: "int n = (int)v.size();", note: "element count" }],
+          gotchas: ["Cast v.size() to (int) before subtracting"]
+        },
+        {
+          title: "Last Element",
+          blueprintIds: ["vec-back"],
+          rows: [{ code: "int x = v.back();", note: "read tail · O(1)" }],
+          gotchas: ["Check !v.empty() before calling .back()"]
+        },
+        {
+          title: "Init & Fill",
+          blueprintIds: ["vec-init-fill"],
+          rows: [{ code: "vector<int> v(n, 0);", note: "size + default fill" }],
+          gotchas: ["(n, val) = size + fill vs {n, val} = 2 elements"]
+        },
+        {
+          title: "Reserve & Empty",
+          blueprintIds: ["vec-init-empty-reserve", "vec-clear-check"],
+          rows: [
+            { code: "v.reserve(n);", note: "pre-allocate cap" },
+            { code: "bool ok = v.empty();", note: "size == 0 check" }
+          ],
+          gotchas: ["reserve(n) changes capacity, never .size()"]
+        },
+        {
+          title: "Push & Pop Path",
+          blueprintIds: ["vec-push-pop-path"],
+          rows: [{ code: "res.push_back(v); v.pop_back();", note: "snapshot + undo" }],
+          gotchas: ["pop_back() returns void and shrinks size by 1"]
+        },
+        {
+          title: "Reset with Assign",
+          blueprintIds: ["vec-resize-reset"],
+          rows: [{ code: "v.assign(n, val);", note: "reset + fill" }],
+          gotchas: ["assign() replaces all existing elements in place"]
+        },
+        {
+          title: "Range-For Sum",
+          blueprintIds: ["vec-range-sum-ref"],
+          rows: [{ code: "for (int x : v) sum += x;", note: "scan · O(n)" }],
+          gotchas: ["Use const auto& for non-primitive element types"]
+        }
+      ],
       blueprints: [
         {
           id: "vec-push",
@@ -113,11 +161,59 @@ export const TOPIC_01_STL_BASICS = {
       id: "stl-2d-vectors",
       topicId: "01_stl_basics",
       title: "2D Vectors",
-      flashcard: {
-        syntax: "vector<vector<int>> grid(r, vector<int>(c, 0));",
-        gotcha: "Rows come first, columns second: grid.size() is rows and grid[0].size() is columns (check !grid.empty() first).",
-        useCase: "2D matrices, graph adjacency lists, and 2D DP tables."
-      },
+      flashcards: [
+        {
+          title: "Access Cell",
+          blueprintIds: ["v2d-access"],
+          rows: [{ code: "g[i][j] = val;", note: "row i, col j" }],
+          gotchas: ["Rows come first, columns second: g[row][col]"]
+        },
+        {
+          title: "Grid Dimensions",
+          blueprintIds: ["v2d-dims"],
+          rows: [{ code: "int r = g.size(), c = g[0].size();", note: "rows & cols" }],
+          gotchas: ["Guard !g.empty() before reading g[0].size()"]
+        },
+        {
+          title: "Adjacency List",
+          blueprintIds: ["v2d-adj-decl"],
+          rows: [{ code: "vector<vector<int>> adj(n);", note: "n empty rows" }],
+          gotchas: ["Creates n empty neighbor lists indexed 0..n-1"]
+        },
+        {
+          title: "2D Grid Init",
+          blueprintIds: ["v2d-init"],
+          rows: [{ code: "vector<vector<int>> g(r, vector<int>(c, 0));", note: "r × c filled 0" }],
+          gotchas: ["Outer size = rows, inner vector size = cols"]
+        },
+        {
+          title: "Push Row",
+          blueprintIds: ["v2d-push-row", "v2d-push-pair-inline"],
+          rows: [
+            { code: "g.push_back(row);", note: "append row" },
+            { code: "g.push_back({a, b});", note: "brace 2-row" }
+          ],
+          gotchas: ["Brace init avoids declaring a temporary vector"]
+        },
+        {
+          title: "Out-of-Bounds Check",
+          blueprintIds: ["v2d-bounds-if"],
+          rows: [{ code: "if (r < 0 || r >= n || c < 0 || c >= m)", note: "grid guard" }],
+          gotchas: ["Check bounds BEFORE indexing g[r][c]"]
+        },
+        {
+          title: "Undirected Edge",
+          blueprintIds: ["v2d-adj-push-undir"],
+          rows: [{ code: "adj[u].push_back(v); adj[v].push_back(u);", note: "both directions" }],
+          gotchas: ["Push both ways for undirected graph edges"]
+        },
+        {
+          title: "Iterate Rows",
+          blueprintIds: ["v2d-row-loop"],
+          rows: [{ code: "for (auto& row : g)", note: "mutable ref" }],
+          gotchas: ["Missing & copies every row on each iteration"]
+        }
+      ],
       blueprints: [
         {
           id: "v2d-access",
@@ -210,11 +306,62 @@ export const TOPIC_01_STL_BASICS = {
       id: "stl-pairs",
       topicId: "01_stl_basics",
       title: "Pairs & vector<pair>",
-      flashcard: {
-        syntax: "pair<int, int> p = {a, b}; | vp.push_back({a, b}); | p.first, p.second",
-        gotcha: "Pairs compare .first then .second. In T1/T2 use auto& p with p.first/p.second; structured bindings are for T3.",
-        useCase: "Coordinates, intervals, (value, index) entries, and weighted graph edges."
-      },
+      flashcards: [
+        {
+          title: "Make & Read Pair",
+          blueprintIds: ["pair-make", "pair-read-field"],
+          rows: [
+            { code: "pair<int, int> p = {a, b};", note: "construct" },
+            { code: "int x = p.first;", note: ".first / .second" }
+          ],
+          gotchas: ["Pairs compare .first, then .second"]
+        },
+        {
+          title: "Update .second",
+          blueprintIds: ["pair-update-second"],
+          rows: [{ code: "p.second = max(p.second, b);", note: "keep larger" }],
+          gotchas: ["Mutate .second directly on non-const pairs"]
+        },
+        {
+          title: "Push Pair",
+          blueprintIds: ["vp-push"],
+          rows: [{ code: "vp.push_back({a, b});", note: "append · O(1)" }],
+          gotchas: ["Braces {a, b} construct the pair inline"]
+        },
+        {
+          title: "Loop by Ref",
+          blueprintIds: ["vp-loop-ref"],
+          rows: [{ code: "for (const auto& p : vp)", note: "no copy" }],
+          gotchas: ["Use p.first / p.second inside the loop"]
+        },
+        {
+          title: "Back Pair .second",
+          blueprintIds: ["vp-back-second"],
+          rows: [{ code: "vp.back().second = max(vp.back().second, val);", note: "merge interval" }],
+          gotchas: ["Check !vp.empty() before calling .back()"]
+        },
+        {
+          title: "Structured Binding",
+          blueprintIds: ["vp-loop-struct-bind"],
+          rows: [{ code: "for (const auto& [a, b] : vp)", note: "C++17 unpack" }],
+          gotchas: ["Use & to avoid copying pairs each step"]
+        },
+        {
+          title: "Push Value + Index",
+          blueprintIds: ["vp-push-val-idx"],
+          rows: [{ code: "for (int i = 0; i < n; i++) vp.push_back({a[i], i});", note: "keep index" }],
+          gotchas: ["Preserves original indices before sorting"]
+        },
+        {
+          title: "Sort by .second",
+          blueprintIds: ["vp-sort-by-second"],
+          rows: [
+            { code: "sort(vp.begin(), vp.end(),", note: "custom lambda" },
+            { code: "  [](const auto& a, const auto& b) { return a.second < b.second; });", note: "by .second" }
+          ],
+          gotchas: ["Use strict < or >, never <= or >="]
+        }
+      ],
       blueprints: [
         {
           id: "pair-read-field",
@@ -308,11 +455,62 @@ export const TOPIC_01_STL_BASICS = {
       id: "stl-stacks-queues-sets",
       topicId: "01_stl_basics",
       title: "Stacks, Queues & Sets",
-      flashcard: {
-        syntax: "int u = q.front(); q.pop(); | int x = st.top(); st.pop(); | if (seen.count(x))",
-        gotcha: ".pop() returns void! Always read .top() (stack) or .front() (queue) before calling .pop().",
-        useCase: "BFS (queue), DFS/monotonic stack (stack), ordered membership & dedup (set)."
-      },
+      flashcards: [
+        {
+          title: "Empty Check",
+          blueprintIds: ["adapter-empty"],
+          rows: [{ code: "bool ok = c.empty();", note: "size == 0 · O(1)" }],
+          gotchas: ["Check !c.empty() before .top() or .front()"]
+        },
+        {
+          title: "Queue Push",
+          blueprintIds: ["q-push"],
+          rows: [{ code: "q.push(u);", note: "enqueue · O(1)" }],
+          gotchas: ["Queues push at the back and pop from front"]
+        },
+        {
+          title: "Set Insert",
+          blueprintIds: ["set-insert"],
+          rows: [{ code: "st.insert(x);", note: "sorted · O(log n)" }],
+          gotchas: ["std::set ignores duplicates automatically"]
+        },
+        {
+          title: "Queue Pop",
+          blueprintIds: ["q-front-pop"],
+          rows: [{ code: "int u = q.front(); q.pop();", note: "FIFO · O(1)" }],
+          gotchas: [".pop() returns void — read .front() first"]
+        },
+        {
+          title: "Stack Pop",
+          blueprintIds: ["st-top-pop"],
+          rows: [{ code: "int x = st.top(); st.pop();", note: "LIFO · O(1)" }],
+          gotchas: [".pop() returns void — read .top() first"]
+        },
+        {
+          title: "Set Lookup",
+          blueprintIds: ["set-count-check"],
+          rows: [{ code: "if (st.count(x))", note: "set · O(log n)" }],
+          gotchas: ["count() returns 0 or 1 for std::set"]
+        },
+        {
+          title: "Set Find Guard",
+          blueprintIds: ["set-find-guard"],
+          rows: [{ code: "if (st.find(x) != st.end())", note: "iterator check" }],
+          gotchas: ["find() == end() means element is absent"]
+        },
+        {
+          title: "Monotonic Stack Pop",
+          blueprintIds: ["st-mono-pop"],
+          rows: [{ code: "while (!st.empty() && a[st.top()] < a[i]) st.pop();", note: "pop smaller" }],
+          gotchas: ["Always check !st.empty() before st.top()"]
+        },
+        {
+          title: "Deque Pop Front",
+          blueprintIds: ["deque-push-front-pop"],
+          rows: [{ code: "if (!dq.empty() && dq.front() == x) dq.pop_front();", note: "evict front" }],
+          gotchas: ["Deque supports O(1) push/pop on both ends"]
+        }
+      ],
       blueprints: [
         {
           id: "adapter-empty",
@@ -403,11 +601,62 @@ export const TOPIC_01_STL_BASICS = {
       id: "stl-priority-queues",
       topicId: "01_stl_basics",
       title: "Priority Queues",
-      flashcard: {
-        syntax: "priority_queue<int> pq; | priority_queue<int, vector<int>, greater<int>> minPq;",
-        gotcha: "Default priority_queue is a MAX-heap! Pass vector<int>, greater<int> for a MIN-heap.",
-        useCase: "K-th largest/smallest, Dijkstra shortest path, top-K frequencies, greedy scheduling."
-      },
+      flashcards: [
+        {
+          title: "Max-Heap",
+          blueprintIds: ["pq-max-decl"],
+          rows: [{ code: "priority_queue<int> pq;", note: "largest on top" }],
+          gotchas: ["Default priority_queue is a MAX-heap"]
+        },
+        {
+          title: "Push & Peek",
+          blueprintIds: ["pq-push", "pq-top-read"],
+          rows: [
+            { code: "pq.push(x);", note: "insert · O(log n)" },
+            { code: "int x = pq.top();", note: "peek · O(1)" }
+          ],
+          gotchas: ["Check !pq.empty() before reading .top()"]
+        },
+        {
+          title: "Min-Heap",
+          blueprintIds: ["pq-min-decl"],
+          rows: [{ code: "priority_queue<int, vector<int>, greater<int>> pq;", note: "smallest on top" }],
+          gotchas: ["Pass vector<int>, greater<int> for a min-heap"]
+        },
+        {
+          title: "Peek & Pop",
+          blueprintIds: ["pq-pop-val"],
+          rows: [{ code: "int x = pq.top(); pq.pop();", note: "O(log n)" }],
+          gotchas: [".pop() returns void — read .top() first"]
+        },
+        {
+          title: "Pop Pair Top",
+          blueprintIds: ["pq-pair-top-dot"],
+          rows: [{ code: "int d = pq.top().first, u = pq.top().second; pq.pop();", note: "Dijkstra step" }],
+          gotchas: ["Read both fields before calling pq.pop()"]
+        },
+        {
+          title: "Cap Heap Size k",
+          blueprintIds: ["pq-k-cap"],
+          rows: [{ code: "if ((int)pq.size() > k) pq.pop();", note: "top-K heap" }],
+          gotchas: ["Cast pq.size() to (int) before comparing"]
+        },
+        {
+          title: "Min-Heap of Pairs",
+          blueprintIds: ["pq-min-pair-decl"],
+          rows: [
+            { code: "using P = pair<int, int>;", note: "alias type" },
+            { code: "priority_queue<P, vector<P>, greater<P>> pq;", note: "pair min-heap" }
+          ],
+          gotchas: ["Compares .first (distance), then .second (node)"]
+        },
+        {
+          title: "Push Pair",
+          blueprintIds: ["pq-push-pair"],
+          rows: [{ code: "pq.push({d, u});", note: "brace push" }],
+          gotchas: ["Put sort key (e.g., distance) in .first"]
+        }
+      ],
       blueprints: [
         {
           id: "pq-max-decl",

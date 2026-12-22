@@ -121,20 +121,20 @@
   animation: ct-stopwatch-spin 2s linear infinite;
 }
 
-/* 3-Line Flashcard */
+/* Scannable Primer Flashcard */
 .flashcard-panel {
   background: var(--bg-sub);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: var(--radius-lg);
-  padding: 26px 28px 22px;
+  padding: 24px 28px 20px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .flashcard-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
@@ -148,45 +148,104 @@
 .flashcard-eyebrow {
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: rgba(226, 183, 20, 0.72);
 }
 
 .flashcard-title {
-  font-size: 1.3rem;
+  font-family: var(--font-mono);
+  font-size: 1.18rem;
   font-weight: 600;
   color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.flashcard-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.flashcard-counter {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: #8c8f94;
 }
 
 .flashcard-pause-badge {
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  padding: 2px 4px;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
   background: transparent;
   color: var(--accent);
+  flex-shrink: 0;
 }
 
 .flashcard-rows {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .flashcard-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .flashcard-label {
   font-family: var(--font-mono);
   font-size: 0.72rem;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-sub);
+  letter-spacing: 0.08em;
+  color: #8c8f94;
+}
+
+.flashcard-syntax-box {
+  background: var(--bg-elevated);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-sm);
+  padding: 8px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+}
+
+.flashcard-syntax-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 7px 0;
+}
+
+.flashcard-syntax-row + .flashcard-syntax-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.045);
+}
+
+.flashcard-syntax-code {
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--accent);
+  white-space: pre;
+  min-width: 0;
+}
+
+.flashcard-syntax-note {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: #8c8f94;
+  text-align: right;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .flashcard-syntax {
@@ -200,6 +259,35 @@
   white-space: pre-wrap;
 }
 
+.flashcard-gotcha-section {
+  gap: 6px;
+}
+
+.flashcard-gotcha-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.flashcard-gotcha-item {
+  position: relative;
+  padding-left: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.flashcard-gotcha-item::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  color: #8c8f94;
+}
+
 .flashcard-text {
   font-size: 0.95rem;
   line-height: 1.5;
@@ -209,6 +297,10 @@
 /* Entry Ready Gate (first flashcard blurred until Space) */
 .flashcard-entry-wrap {
   position: relative;
+}
+
+.flashcard-entry-wrap:not(.is-gated) .flashcard-panel {
+  cursor: pointer;
 }
 
 .flashcard-entry-wrap.is-gated .flashcard-rows,
@@ -596,6 +688,34 @@
     font-size: 1.08rem;
   }
   .flashcard-panel {
-    padding: 20px;
+    padding: 20px 18px 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .flashcard-syntax-box {
+    padding: 6px 12px;
+  }
+  .flashcard-syntax-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 8px 0;
+  }
+  .flashcard-syntax-code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.86rem;
+  }
+  .flashcard-syntax-note {
+    text-align: left;
+    white-space: normal;
+    font-size: 0.74rem;
+  }
+  .flashcard-gotcha-item {
+    font-size: 0.82rem;
+  }
+  .flashcard-hint-mid {
+    display: none;
   }
 }

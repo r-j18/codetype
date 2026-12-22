@@ -13,11 +13,47 @@ export const TOPIC_04_TWO_POINTERS = {
       id: "tp-read-write",
       topicId: "04_two_pointers",
       title: "Read / Write Pointers",
-      flashcard: {
-        syntax: "if (a[i] != a[k - 1]) a[k++] = a[i]; | if (a[i] != 0) swap(a[j++], a[i]);",
-        gotcha: "Write pointer k advances only when keeping an element; return k as the compacted length.",
-        useCase: "Remove duplicates from sorted array, remove element, and move zeroes in place."
-      },
+      flashcards: [
+        {
+          title: "Write Pointer Init",
+          blueprintIds: ["rw-init", "rw-ret-len"],
+          rows: [
+            { code: "int w = 0;", note: "write index" },
+            { code: "return w;", note: "new length" }
+          ],
+          gotchas: ["w always tracks the compacted prefix length"]
+        },
+        {
+          title: "Keep Matching",
+          blueprintIds: ["rw-keep-val", "rw-remove-for"],
+          rows: [{ code: "if (a[i] != val) a[w++] = a[i];", note: "overwrite in-place" }],
+          gotchas: ["Advance w only when keeping an element"]
+        },
+        {
+          title: "Dedup Sorted",
+          blueprintIds: ["rw-dedup-sorted", "rw-dedup-for"],
+          rows: [{ code: "if (a[i] != a[w - 1]) a[w++] = a[i];", note: "start i = 1" }],
+          gotchas: ["Compare against last kept item a[w - 1]"]
+        },
+        {
+          title: "Move Zeroes",
+          blueprintIds: ["rw-move-nonzero-swap"],
+          rows: [{ code: "if (a[i] != 0) swap(a[w++], a[i]);", note: "swap non-zero" }],
+          gotchas: ["Preserves relative order of non-zero items"]
+        },
+        {
+          title: "Fill Trailing Zeros",
+          blueprintIds: ["rw-fill-tail-zero"],
+          rows: [{ code: "while (w < n) a[w++] = 0;", note: "pad tail" }],
+          gotchas: ["Run after copying all kept elements forward"]
+        },
+        {
+          title: "At Most 2 Dupes",
+          blueprintIds: ["rw-dedup-2"],
+          rows: [{ code: "if (w < 2 || a[i] != a[w - 2]) a[w++] = a[i];", note: "cap at 2" }],
+          gotchas: ["Check w < 2 before indexing a[w - 2]"]
+        }
+      ],
       blueprints: [
         {
           id: "rw-init",
@@ -106,11 +142,47 @@ export const TOPIC_04_TWO_POINTERS = {
       id: "tp-opposite-ends",
       topicId: "04_two_pointers",
       title: "Opposite-Ends Pointers",
-      flashcard: {
-        syntax: "while (l < r) { int s = a[l] + a[r]; if (s == t) return {l, r}; if (s < t) l++; else r--; }",
-        gotcha: "Sorted input is required for 2Sum/3Sum; always move the pointer that improves the current answer.",
-        useCase: "Two Sum II (sorted), Container With Most Water, and 3Sum."
-      },
+      flashcards: [
+        {
+          title: "Init & Loop",
+          blueprintIds: ["oe-init", "oe-while"],
+          rows: [
+            { code: "int l = 0, r = n - 1;", note: "two ends" },
+            { code: "while (l < r)", note: "stop when met" }
+          ],
+          gotchas: ["Strict l < r avoids pairing an element with itself"]
+        },
+        {
+          title: "Move Inward",
+          blueprintIds: ["oe-move-sum", "oe-sum-step"],
+          rows: [{ code: "if (a[l] + a[r] < t) l++; else r--;", note: "sorted 2Sum" }],
+          gotchas: ["Input must be sorted before converging"]
+        },
+        {
+          title: "Container Area",
+          blueprintIds: ["oe-water-area", "oe-water-step"],
+          rows: [
+            { code: "ans = max(ans, min(h[l], h[r]) * (r - l));", note: "area" },
+            { code: "if (h[l] < h[r]) l++; else r--;", note: "move shorter" }
+          ],
+          gotchas: ["Moving the taller wall can never increase area"]
+        },
+        {
+          title: "Skip Duplicates",
+          blueprintIds: ["oe-skip-dup-left", "oe-skip-dup-right"],
+          rows: [
+            { code: "while (l < r && a[l] == a[l + 1]) l++;", note: "skip left" },
+            { code: "while (l < r && a[r] == a[r - 1]) r--;", note: "skip right" }
+          ],
+          gotchas: ["Guard inner loops with l < r"]
+        },
+        {
+          title: "Two-Sum Hit",
+          blueprintIds: ["oe-twosum-hit"],
+          rows: [{ code: "int s = a[l] + a[r]; if (s == t) return {l, r};", note: "match found" }],
+          gotchas: ["Return 1-based indices only if problem asks"]
+        }
+      ],
       blueprints: [
         {
           id: "oe-while",
@@ -213,11 +285,53 @@ export const TOPIC_04_TWO_POINTERS = {
       id: "tp-two-array-merge",
       topicId: "04_two_pointers",
       title: "Two-Array Merge",
-      flashcard: {
-        syntax: "while (i < n && j < m) { if (a[i] <= b[j]) res.push_back(a[i++]); else res.push_back(b[j++]); }",
-        gotcha: "Always drain both remaining tails after the main while loop finishes!",
-        useCase: "Merge two sorted arrays, sorted intersection/union, and in-place back merge."
-      },
+      flashcards: [
+        {
+          title: "Merge Setup",
+          blueprintIds: ["tam-init", "tam-while"],
+          rows: [
+            { code: "int i = 0, j = 0;", note: "start at 0" },
+            { code: "while (i < n && j < m)", note: "both active" }
+          ],
+          gotchas: ["Runs in O(n + m) across two sorted arrays"]
+        },
+        {
+          title: "Back-Merge Init",
+          blueprintIds: ["tam-back-init"],
+          rows: [{ code: "int i = m - 1, j = n - 1, k = m + n - 1;", note: "fill from end" }],
+          gotchas: ["Merging from the back avoids overwriting a"]
+        },
+        {
+          title: "Push Smaller",
+          blueprintIds: ["tam-push-min"],
+          rows: [{ code: "if (a[i] <= b[j]) res.push_back(a[i++]); else res.push_back(b[j++]);", note: "take smaller" }],
+          gotchas: ["Use <= to preserve order from first array"]
+        },
+        {
+          title: "Drain Tail",
+          blueprintIds: ["tam-drain"],
+          rows: [{ code: "while (i < n) res.push_back(a[i++]);", note: "leftover tail" }],
+          gotchas: ["Always drain BOTH remaining tails after loop"]
+        },
+        {
+          title: "Sorted Intersection",
+          blueprintIds: ["tam-intersect-adv", "tam-intersect-hit"],
+          rows: [
+            { code: "if (a[i] == b[j]) { res.push_back(a[i]); i++; j++; }", note: "match both" },
+            { code: "else if (a[i] < b[j]) i++; else j++;", note: "advance smaller" }
+          ],
+          gotchas: ["Advance both pointers when elements match"]
+        },
+        {
+          title: "Back-Merge Step",
+          blueprintIds: ["tam-back-merge", "tam-back-drain"],
+          rows: [
+            { code: "a[k--] = (a[i] > b[j]) ? a[i--] : b[j--];", note: "pick larger" },
+            { code: "while (j >= 0) a[k--] = b[j--];", note: "drain b only" }
+          ],
+          gotchas: ["Leftover a elements are already in place"]
+        }
+      ],
       blueprints: [
         {
           id: "tam-while",
@@ -322,11 +436,50 @@ export const TOPIC_04_TWO_POINTERS = {
       id: "tp-partition",
       topicId: "04_two_pointers",
       title: "Partition Pointers",
-      flashcard: {
-        syntax: "if (a[mid] == 0) swap(a[low++], a[mid++]); else if (a[mid] == 1) mid++; else swap(a[mid], a[high--]);",
-        gotcha: "On a[mid] == 2, do NOT increment mid because the element swapped in from high has not been inspected!",
-        useCase: "Dutch National Flag (0/1/2 sort), QuickSort Lomuto/Hoare partition, even/odd split."
-      },
+      flashcards: [
+        {
+          title: "DNF Setup",
+          blueprintIds: ["part-init", "part-while"],
+          rows: [
+            { code: "int low = 0, mid = 0, high = n - 1;", note: "3 pointers" },
+            { code: "while (mid <= high)", note: "inclusive" }
+          ],
+          gotchas: ["Stop only when mid crosses high (<=)"]
+        },
+        {
+          title: "Place 0 or 1",
+          blueprintIds: ["part-mid-one", "part-zero"],
+          rows: [
+            { code: "if (a[mid] == 0) swap(a[low++], a[mid++]);", note: "move to 0s" },
+            { code: "else if (a[mid] == 1) mid++;", note: "keep in 1s" }
+          ],
+          gotchas: ["Items before low are 0, before mid are 1"]
+        },
+        {
+          title: "Place 2",
+          blueprintIds: ["part-two", "part-dnf-full"],
+          rows: [{ code: "else swap(a[mid], a[high--]);", note: "keep mid!" }],
+          gotchas: ["Do NOT increment mid — high item is uninspected"]
+        },
+        {
+          title: "Even / Odd Split",
+          blueprintIds: ["part-even-odd"],
+          rows: [{ code: "if (a[l] % 2 == 0) l++; else swap(a[l], a[r--]);", note: "in-place" }],
+          gotchas: ["Keep l fixed after swap to inspect new a[l]"]
+        },
+        {
+          title: "Negatives Left",
+          blueprintIds: ["part-neg-pos"],
+          rows: [{ code: "if (a[i] < 0) swap(a[w++], a[i]);", note: "Lomuto style" }],
+          gotchas: ["Every element before w is strictly negative"]
+        },
+        {
+          title: "Hoare Pivot Scan",
+          blueprintIds: ["part-swap-pivot"],
+          rows: [{ code: "while (a[l] < p) l++; while (a[r] > p) r--;", note: "skip sorted" }],
+          gotchas: ["Strict < and > prevent stalling on equal pivots"]
+        }
+      ],
       blueprints: [
         {
           id: "part-init",

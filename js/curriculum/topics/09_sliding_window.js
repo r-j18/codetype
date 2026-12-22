@@ -13,11 +13,38 @@ export const TOPIC_09_SLIDING_WINDOW = {
       id: "sw-fixed",
       topicId: "09_sliding_window",
       title: "Fixed Window (size k)",
-      flashcard: {
-        syntax: "winSum += a[r]; if (r >= k) winSum -= a[r - k]; if (r >= k - 1) best = max(best, winSum);",
-        gotcha: "The first complete window ends at r == k - 1; start subtracting a[r - k] once r >= k!",
-        useCase: "Max sum subarray of size k, max average subarray, and max vowels in length k."
-      },
+      flashcards: [
+        {
+          title: "Window Init & First k",
+          blueprintIds: ["swf-init-vars", "swf-init-first-k"],
+          rows: [
+            { code: "int sum = 0, best = 0;", note: "accumulators" },
+            { code: "for (int i = 0; i < k; i++) sum += a[i];", note: "seed window" }
+          ],
+          gotchas: ["Initialize best = sum after the first k items"]
+        },
+        {
+          title: "Add & Evict",
+          blueprintIds: ["swf-add-r", "swf-sub-rk", "swf-evict-if"],
+          rows: [
+            { code: "sum += a[r];", note: "add right" },
+            { code: "if (r >= k) sum -= a[r - k];", note: "drop left" }
+          ],
+          gotchas: ["Start subtracting a[r - k] once r >= k"]
+        },
+        {
+          title: "Record Best Window",
+          blueprintIds: ["swf-update-best-if", "swf-slide-step", "swf-single-pass-step"],
+          rows: [{ code: "if (r >= k - 1) best = max(best, sum);", note: "full window" }],
+          gotchas: ["First full window finishes at r == k - 1"]
+        },
+        {
+          title: "Max Average",
+          blueprintIds: ["swf-max-avg"],
+          rows: [{ code: "return (double)best / k;", note: "float divide" }],
+          gotchas: ["Cast best to (double) before dividing by k"]
+        }
+      ],
       blueprints: [
         {
           id: "swf-add-r",
@@ -110,11 +137,32 @@ export const TOPIC_09_SLIDING_WINDOW = {
       id: "sw-variable",
       topicId: "09_sliding_window",
       title: "Variable Expand & Shrink",
-      flashcard: {
-        syntax: "for (int r = 0; r < n; r++) { winSum += a[r]; while (winSum >= k) { best = min(best, r - l + 1); winSum -= a[l++]; } }",
-        gotcha: "Window length of inclusive [l, r] is (r - l + 1). Use while (not if!) to shrink until valid/minimal.",
-        useCase: "Minimum Size Subarray Sum, longest subarray <= K, max consecutive ones with flips."
-      },
+      flashcards: [
+        {
+          title: "Outer Loop Header",
+          blueprintIds: ["swv-outer-hdr"],
+          rows: [{ code: "for (int r = 0; r < n; r++)", note: "expand right" }],
+          gotchas: ["Each index enters and leaves the window once"]
+        },
+        {
+          title: "Window Length",
+          blueprintIds: ["swv-win-len", "swv-update-max-len", "swv-update-min-len", "swv-count-subarrays"],
+          rows: [{ code: "int len = r - l + 1;", note: "inclusive [l, r]" }],
+          gotchas: ["Also equals valid subarrays ending at r"]
+        },
+        {
+          title: "Shrink Loop",
+          blueprintIds: ["swv-shrink-sum", "swv-shrink-while-gt", "swv-min-sub-while"],
+          rows: [{ code: "while (sum > k) sum -= a[l++];", note: "pop left" }],
+          gotchas: ["Use while (not if!) to restore validity"]
+        },
+        {
+          title: "Flip-Zero Shrink",
+          blueprintIds: ["swv-flip-zero-shrink"],
+          rows: [{ code: "while (zeros > k) if (a[l++] == 0) zeros--;", note: "budget <= k" }],
+          gotchas: ["Post-increment a[l++] always advances l"]
+        }
+      ],
       blueprints: [
         {
           id: "swv-win-len",
@@ -208,11 +256,35 @@ export const TOPIC_09_SLIDING_WINDOW = {
       id: "sw-freq-array",
       topicId: "09_sliding_window",
       title: "Freq-Array Window (Anagrams)",
-      flashcard: {
-        syntax: "int win[26] = {0}; win[s[r] - 'a']++; if (r >= k) win[s[r - k] - 'a']--;",
-        gotcha: "Two fixed arrays (or vector<int>(26, 0)) compare in O(26) = O(1) using == when using vector<int>!",
-        useCase: "Find All Anagrams in a String and Permutation in String."
-      },
+      flashcards: [
+        {
+          title: "Init 26-Freq Vectors",
+          blueprintIds: ["swfa-decl", "swfa-seed-need"],
+          rows: [{ code: "vector<int> need(26, 0), w(26, 0);", note: "== in O(1)" }],
+          gotchas: ["Two vector<int>(26, 0) compare via == in O(1)"]
+        },
+        {
+          title: "Slide Char Counts",
+          blueprintIds: ["swfa-add-char", "swfa-rem-char", "swfa-slide-evict"],
+          rows: [
+            { code: "win[s[r] - 'a']++;", note: "add right" },
+            { code: "if (r >= k) win[s[r - k] - 'a']--;", note: "drop left" }
+          ],
+          gotchas: ["Subtract 'a' to map 'a'..'z' into 0..25"]
+        },
+        {
+          title: "Compare Anagram Match",
+          blueprintIds: ["swfa-eq-push", "swfa-eq-ret", "swfa-full-check"],
+          rows: [{ code: "if (win == need) res.push_back(r - k + 1);", note: "start index" }],
+          gotchas: ["Size-k window ending at r starts at (r-k+1)"]
+        },
+        {
+          title: "Shrink Duplicate Char",
+          blueprintIds: ["swfa-shrink-dup-char"],
+          rows: [{ code: "while (cnt[s[r]] > 1) cnt[s[l++]]--;", note: "unique window" }],
+          gotchas: ["Loops until duplicate of s[r] is evicted"]
+        }
+      ],
       blueprints: [
         {
           id: "swfa-decl",
@@ -305,11 +377,38 @@ export const TOPIC_09_SLIDING_WINDOW = {
       id: "sw-freq-map",
       topicId: "09_sliding_window",
       title: "Freq-Map Window (Unique / K-Distinct)",
-      flashcard: {
-        syntax: "if (--freq[s[l]] == 0) freq.erase(s[l]); l++;",
-        gotcha: "Erase zero-count keys so (int)freq.size() always equals the exact number of distinct elements in [l, r]!",
-        useCase: "Longest Substring Without Repeating Characters, At Most K Distinct, Fruit Into Baskets."
-      },
+      flashcards: [
+        {
+          title: "Freq Map Setup",
+          blueprintIds: ["swfm-decl-map", "swfm-inc"],
+          rows: [
+            { code: "unordered_map<char, int> mp;", note: "key → count" },
+            { code: "freq[s[r]]++;", note: "expand right" }
+          ],
+          gotchas: ["Works for any char/int alphabet, not just a..z"]
+        },
+        {
+          title: "Shrink Distinct > k",
+          blueprintIds: ["swfm-size-gt-k", "swfm-dec-erase", "swfm-distinct-shrink"],
+          rows: [
+            { code: "while ((int)freq.size() > k)", note: "too many keys" },
+            { code: "if (--freq[s[l]] == 0) freq.erase(s[l]); l++;", note: "erase zeros" }
+          ],
+          gotchas: ["Erase zero-count keys so size() == distinct count"]
+        },
+        {
+          title: "Unique Set Window",
+          blueprintIds: ["swfm-dup-while", "swfm-uniq-insert-best"],
+          rows: [{ code: "while (seen.count(s[r])) seen.erase(s[l++]);", note: "no repeats" }],
+          gotchas: ["Insert s[r] and update best = max(best, r - l + 1)"]
+        },
+        {
+          title: "Last-Seen Jump",
+          blueprintIds: ["swfm-last-seen-jump", "swfm-last-store-best"],
+          rows: [{ code: "if (last.count(s[r])) l = max(l, last[s[r]] + 1);", note: "never move back" }],
+          gotchas: ["Use max(l, ...) so l never jumps backwards"]
+        }
+      ],
       blueprints: [
         {
           id: "swfm-inc",

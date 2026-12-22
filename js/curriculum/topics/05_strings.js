@@ -13,11 +13,44 @@ export const TOPIC_05_STRINGS = {
       id: "str-core-ops",
       topicId: "05_strings",
       title: "Core Ops",
-      flashcard: {
-        syntax: "s.push_back(c); | s.substr(i, len); | if (s.find(t) != string::npos)",
-        gotcha: "substr(pos, len) takes LENGTH as its second argument, NOT the end index!",
-        useCase: "O(1) amortized string building, slicing, and substring search."
-      },
+      flashcards: [
+        {
+          title: "Empty Check",
+          blueprintIds: ["str-empty"],
+          rows: [{ code: "bool ok = s.empty();", note: "size == 0" }],
+          gotchas: ["Always check !s.empty() before s.back()"]
+        },
+        {
+          title: "Push & Pop Char",
+          blueprintIds: ["str-push-char", "str-pop-char", "str-back-pop-match"],
+          rows: [
+            { code: "res.push_back(ch);", note: "append · O(1)" },
+            { code: "res.pop_back();", note: "drop last · O(1)" }
+          ],
+          gotchas: ["Prefer push_back(ch) over res = res + ch"]
+        },
+        {
+          title: "Substring Slice",
+          blueprintIds: ["str-substr", "str-substr-from"],
+          rows: [{ code: "string out = s.substr(i, len);", note: "pos + length" }],
+          gotchas: ["Second arg is LENGTH, not the end index"]
+        },
+        {
+          title: "Length & Append",
+          blueprintIds: ["str-compare-len", "str-append-str"],
+          rows: [
+            { code: "if (s.size() > t.size()) t = s;", note: "longer check" },
+            { code: "res += part;", note: "append string" }
+          ],
+          gotchas: ["res += part mutates in place (avoids copy)"]
+        },
+        {
+          title: "Find Substring",
+          blueprintIds: ["str-find"],
+          rows: [{ code: "if (s.find(t) != string::npos)", note: "found check" }],
+          gotchas: ["Compare find() against string::npos"]
+        }
+      ],
       blueprints: [
         {
           id: "str-empty",
@@ -108,11 +141,44 @@ export const TOPIC_05_STRINGS = {
       id: "str-chars-conv",
       topicId: "05_strings",
       title: "Chars & Conversions",
-      flashcard: {
-        syntax: "int x = stoi(s); | string s = to_string(x); | int d = c - '0';",
-        gotcha: "Convert digit char c via (c - '0'), never (int)c (which produces ASCII code 48+).",
-        useCase: "Integer parsing, digit accumulation, case folding, and alphanumeric checks."
-      },
+      flashcards: [
+        {
+          title: "Char to Digit",
+          blueprintIds: ["ch-to-digit", "str-digit-acc"],
+          rows: [{ code: "int d = c - '0';", note: "digit value 0..9" }],
+          gotchas: ["Never use (int)c — '0' is ASCII 48, not 0"]
+        },
+        {
+          title: "Char Helpers",
+          blueprintIds: ["ch-alnum", "ch-to-lower", "ch-is-digit"],
+          rows: [
+            { code: "bool ok = isalnum(c);", note: "letter or digit" },
+            { code: "char out = tolower(c);", note: "fold case" }
+          ],
+          gotchas: ["isdigit(c) checks '0'..'9' safely"]
+        },
+        {
+          title: "String ↔ Int",
+          blueprintIds: ["str-stoi", "str-to-string"],
+          rows: [
+            { code: "int x = stoi(s);", note: "string → int" },
+            { code: "string s = to_string(x);", note: "int → string" }
+          ],
+          gotchas: ["stoi throws if string exceeds 32-bit int"]
+        },
+        {
+          title: "Lowercase Check",
+          blueprintIds: ["ch-is-lower-range"],
+          rows: [{ code: "bool ok = c >= 'a' && c <= 'z';", note: "ASCII range" }],
+          gotchas: ["Use && with inclusive bounds 'a' and 'z'"]
+        },
+        {
+          title: "Shift Letter Mod 26",
+          blueprintIds: ["ch-shift-alpha"],
+          rows: [{ code: "char out = 'a' + (c - 'a' + k) % 26;", note: "wrap a..z" }],
+          gotchas: ["Subtract 'a' first, mod 26, then add 'a'"]
+        }
+      ],
       blueprints: [
         {
           id: "ch-to-digit",
@@ -201,11 +267,47 @@ export const TOPIC_05_STRINGS = {
       id: "str-two-ptr",
       topicId: "05_strings",
       title: "Two-Pointer Strings",
-      flashcard: {
-        syntax: "while (l < r) { if (s[l++] != s[r--]) return false; }",
-        gotcha: "For palindromes ignoring punctuation, guard inner skip loops with l < r && !isalnum(...).",
-        useCase: "Reverse string, valid palindrome, vowel reversal, and expand-around-center."
-      },
+      flashcards: [
+        {
+          title: "Init & Reverse",
+          blueprintIds: ["stp-init-lr", "stp-swap", "stp-rev-all"],
+          rows: [
+            { code: "int l = 0, r = (int)s.size() - 1;", note: "two ends" },
+            { code: "reverse(s.begin(), s.end());", note: "in-place · O(n)" }
+          ],
+          gotchas: ["Cast s.size() to (int) before subtracting 1"]
+        },
+        {
+          title: "Palindrome Compare",
+          blueprintIds: ["stp-pal-cmp", "stp-pal-lower-cmp"],
+          rows: [{ code: "if (s[l++] != s[r--]) return false;", note: "while (l < r)" }],
+          gotchas: ["Use tolower() for case-insensitive compare"]
+        },
+        {
+          title: "Skip Non-Alnum",
+          blueprintIds: ["stp-skip-alnum-l", "stp-skip-alnum-r"],
+          rows: [
+            { code: "while (l < r && !isalnum(s[l])) l++;", note: "skip left" },
+            { code: "while (l < r && !isalnum(s[r])) r--;", note: "skip right" }
+          ],
+          gotchas: ["Always guard skip loops with l < r"]
+        },
+        {
+          title: "Expand Center",
+          blueprintIds: ["stp-expand-pal"],
+          rows: [{ code: "while (l >= 0 && r < n && s[l] == s[r]) { l--; r++; }", note: "grow outward" }],
+          gotchas: ["Check bounds l >= 0 && r < n first"]
+        },
+        {
+          title: "Is Subsequence",
+          blueprintIds: ["stp-is-subseq"],
+          rows: [
+            { code: "while (i < (int)s.size() && j < (int)t.size())", note: "two cursors" },
+            { code: "  { if (s[i] == t[j]) i++; j++; }", note: "match advances i" }
+          ],
+          gotchas: ["Advance j always; advance i only on match"]
+        }
+      ],
       blueprints: [
         {
           id: "stp-swap",
@@ -299,11 +401,44 @@ export const TOPIC_05_STRINGS = {
       id: "str-freq-words",
       topicId: "05_strings",
       title: "Char Frequency & Words",
-      flashcard: {
-        syntax: "int cnt[26] = {0}; cnt[c - 'a']++; | stringstream ss(s); while (ss >> word)",
-        gotcha: "ss >> word automatically skips extra spaces; int cnt[26] = {0} beats hash maps for lowercase ASCII.",
-        useCase: "Valid anagram, first unique character, and reversing words in a string."
-      },
+      flashcards: [
+        {
+          title: "26-Char Frequency",
+          blueprintIds: ["sfw-cnt-decl", "sfw-cnt-inc", "sfw-count-loop"],
+          rows: [
+            { code: "int cnt[26] = {0};", note: "zero-init" },
+            { code: "cnt[c - 'a']++;", note: "lowercase ASCII" }
+          ],
+          gotchas: ["= {0} zero-fills all 26 buckets safely"]
+        },
+        {
+          title: "Stringstream Split",
+          blueprintIds: ["sfw-ss-decl", "sfw-ss-loop"],
+          rows: [
+            { code: "stringstream ss(s);", note: "word reader" },
+            { code: "while (ss >> w)", note: "skip spaces" }
+          ],
+          gotchas: ["ss >> w ignores extra leading/trailing spaces"]
+        },
+        {
+          title: "Anagram Balance",
+          blueprintIds: ["sfw-anagram-diff", "sfw-all-zero-check"],
+          rows: [{ code: "cnt[s[i] - 'a']++; cnt[t[i] - 'a']--;", note: "net zero" }],
+          gotchas: ["All 26 buckets equal 0 iff s and t are anagrams"]
+        },
+        {
+          title: "First Unique Char",
+          blueprintIds: ["sfw-first-uniq-if"],
+          rows: [{ code: "if (cnt[s[i] - 'a'] == 1) return i;", note: "second pass" }],
+          gotchas: ["Scan original string s to preserve index order"]
+        },
+        {
+          title: "Prepend Word",
+          blueprintIds: ["sfw-prepend-word"],
+          rows: [{ code: "ans = ans.empty() ? w : w + \" \" + ans;", note: "reverse words" }],
+          gotchas: ["Skip leading space when ans is still empty"]
+        }
+      ],
       blueprints: [
         {
           id: "sfw-cnt-decl",

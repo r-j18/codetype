@@ -5,7 +5,7 @@ import { loadState, setActiveView, getPlayerRank } from "./storage.js";
 import { EndlessEngine } from "./endless/endlessEngine.js";
 import { BlitzEngine } from "./blitz/blitzEngine.js";
 import { PracticeRunner } from "./practice/practiceRunner.js";
-import { LibraryView } from "./library/libraryView.js";
+import { LibraryView } from "./views/libraryView.js";
 import { StatsView } from "./stats/statsView.js";
 import { VIEW_ORDER, updateSlidingPill, animateDirectionalEnter, animateModalClose, showToast } from "./ui/transitions.js";
 import { RANK_TIERS, getRankInfo, RR_PER_RANK } from "./core/rankEngine.js";
@@ -129,23 +129,35 @@ const practiceRunner = new PracticeRunner(el.practiceView, {
 });
 
 const libraryView = new LibraryView(el.libraryView, {
-  onQuickPractice: (subtopicId) => {
+  onDrillSubtopic: (subtopicId) => {
     returnViewFromPractice = "library";
     deactivateAll();
+    document.body.classList.remove("is-library-active");
     el.libraryView.classList.add("hidden");
     el.blitzControls.classList.add("hidden");
     el.endlessControls.classList.add("hidden");
     el.brandBadge.textContent = "PRACTICE";
     practiceRunner.startQuickPractice(subtopicId, "Back to Library");
   },
-  onReattempt: (attempt) => {
+  onDrillTopic: (topicId) => {
     returnViewFromPractice = "library";
     deactivateAll();
+    document.body.classList.remove("is-library-active");
     el.libraryView.classList.add("hidden");
     el.blitzControls.classList.add("hidden");
     el.endlessControls.classList.add("hidden");
-    el.brandBadge.textContent = "REATTEMPT";
-    practiceRunner.startReattempt(attempt, "Back to Library");
+    el.brandBadge.textContent = "TOPIC DRILL";
+    practiceRunner.startTopicPractice(topicId, "Back to Library");
+  },
+  onDrillBoss: (topicId) => {
+    returnViewFromPractice = "library";
+    deactivateAll();
+    document.body.classList.remove("is-library-active");
+    el.libraryView.classList.add("hidden");
+    el.blitzControls.classList.add("hidden");
+    el.endlessControls.classList.add("hidden");
+    el.brandBadge.textContent = "BOSS DRILL";
+    practiceRunner.startBossPractice(topicId, "Back to Library");
   }
 });
 
@@ -254,6 +266,7 @@ function deactivateAll() {
   endlessEngine.deactivate();
   blitzEngine.deactivate();
   practiceRunner.deactivate();
+  libraryView.deactivate();
 }
 
 function switchView(view, options = {}) {
@@ -266,6 +279,9 @@ function switchView(view, options = {}) {
   const direction = oldIdx !== null && newIdx !== null && newIdx < oldIdx ? "left" : "right";
 
   activeView = view;
+  if (typeof document !== "undefined") {
+    document.body.classList.toggle("is-library-active", view === "library");
+  }
   if (view !== "home") setActiveView(view);
   if (typeof window !== "undefined" && window.location) {
     const nextHash = `#${view}`;

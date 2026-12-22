@@ -253,6 +253,7 @@ export function generateFromBlueprints(blueprints, options = {}) {
     topicId = "",
     subtopicId = "",
     preferredTier = null,
+    allowedBlueprintIds = null,
     excludeSignatures = [],
     excludeBlueprintIds = [],
     record = true,
@@ -264,14 +265,22 @@ export function generateFromBlueprints(blueprints, options = {}) {
   }
 
   let poolBlueprints = blueprints;
+  if (Array.isArray(allowedBlueprintIds) && allowedBlueprintIds.length > 0) {
+    const allowedSet = new Set(allowedBlueprintIds);
+    const scoped = blueprints.filter((b) => allowedSet.has(b.id));
+    if (scoped.length > 0) {
+      poolBlueprints = scoped;
+    }
+  }
+
   let effectiveTier = "all";
   if (preferredTier !== null) {
-    const exactTier = blueprints.filter((b) => (b.tier || 1) === preferredTier);
+    const exactTier = poolBlueprints.filter((b) => (b.tier || 1) === preferredTier);
     if (exactTier.length > 0) {
       poolBlueprints = exactTier;
       effectiveTier = String(preferredTier);
     } else {
-      const sorted = [...blueprints].sort(
+      const sorted = [...poolBlueprints].sort(
         (a, b) =>
           Math.abs((a.tier || 1) - preferredTier) -
           Math.abs((b.tier || 1) - preferredTier)
@@ -288,7 +297,9 @@ export function generateFromBlueprints(blueprints, options = {}) {
   const validBpIds = poolBlueprints.map((b) => b.id);
   const excludeBpSet = new Set(excludeBlueprintIds);
 
-  const bagKey = subtopicId && !isBoss ? `${subtopicId}|T${effectiveTier}` : "";
+  const bagKey = subtopicId && !isBoss
+    ? `${subtopicId}|T${effectiveTier}${Array.isArray(allowedBlueprintIds) && allowedBlueprintIds.length > 0 ? "|C" + [...allowedBlueprintIds].sort().join(",") : ""}`
+    : "";
   const stored = bagKey ? getBlueprintBagState(bagKey) : { bag: [], lastId: null };
   let bag = stored.bag.filter((id) => bpById.has(id));
   const lastId = stored.lastId;
@@ -395,6 +406,7 @@ export function cloneExactQuestion(attempt) {
   const cloned = {
     id: attempt.id || `reattempt-${Date.now()}`,
     signature: attempt.signature || "",
+    blueprintId: attempt.blueprintId || (attempt.signature ? attempt.signature.split("|")[0] : ""),
     topicId: attempt.topicId || "",
     subtopicId: attempt.subtopicId || "",
     tier: attempt.tier || 1,

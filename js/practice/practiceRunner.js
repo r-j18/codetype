@@ -5,7 +5,7 @@
 // Always logs to attemptLog with rated: false.
 
 import { getSubtopicById, getTopicById } from "../curriculum/topics/index.js";
-import { generateBatch, cloneExactQuestion } from "../curriculum/generator.js";
+import { generateQuestion, generateBatch, generateFromBlueprints, cloneExactQuestion } from "../curriculum/generator.js";
 import { getSubtopicTier } from "../curriculum/rating.js";
 import { logAttempt } from "../storage.js";
 import { createValidator } from "../endless/inputValidator.js";
@@ -31,6 +31,8 @@ export class PracticeRunner {
 
     this.active = false;
     this.mode = "quick_practice"; // "quick_practice" | "reattempt"
+    this.practiceKind = "subtopic"; // "subtopic" | "topic" | "boss"
+    this.topicId = null;
     this.returnLabel = "Back";
     this.subtopic = null;
     this.questions = [];
@@ -50,6 +52,8 @@ export class PracticeRunner {
     if (!sub) return;
 
     this.mode = "quick_practice";
+    this.practiceKind = "subtopic";
+    this.topicId = sub.topicId;
     this.returnLabel = returnLabel;
     this.subtopic = sub;
     const tier = getSubtopicTier(sub.id);
@@ -58,6 +62,69 @@ export class PracticeRunner {
       subtopicId: sub.id,
       preferredTier: tier
     });
+    this.index = 0;
+    this.results = [];
+    this.inSummary = false;
+    this.activate();
+    this._startCurrentQuestion();
+  }
+
+  startTopicPractice(topicId, returnLabel = "Back to Library") {
+    const topic = getTopicById(topicId);
+    if (!topic || !Array.isArray(topic.subtopics) || topic.subtopics.length === 0) return;
+
+    this.mode = "quick_practice";
+    this.practiceKind = "topic";
+    this.topicId = topic.id;
+    this.returnLabel = returnLabel;
+    this.subtopic = null;
+
+    const shuffledSubs = [...topic.subtopics].sort(() => Math.random() - 0.5);
+    const count = Math.min(4, shuffledSubs.length);
+    const picked = shuffledSubs.slice(0, count);
+    this.questions = picked.map((sub) =>
+      generateQuestion(sub, {
+        topicId: topic.id,
+        subtopicId: sub.id,
+        preferredTier: getSubtopicTier(sub.id)
+      })
+    );
+    this.index = 0;
+    this.results = [];
+    this.inSummary = false;
+    this.activate();
+    this._startCurrentQuestion();
+  }
+
+  startBossPractice(topicId, returnLabel = "Back to Library") {
+    const topic = getTopicById(topicId);
+    if (!topic) return;
+
+    const pool =
+      topic.bossTasks?.hard?.length
+        ? topic.bossTasks.hard
+        : topic.bossTasks?.light || [];
+    if (pool.length === 0) {
+      this.startTopicPractice(topicId, returnLabel);
+      return;
+    }
+
+    this.mode = "quick_practice";
+    this.practiceKind = "boss";
+    this.topicId = topic.id;
+    this.returnLabel = returnLabel;
+    this.subtopic = null;
+
+    const shuffledBosses = [...pool].sort(() => Math.random() - 0.5);
+    const chosen = shuffledBosses.slice(0, Math.min(2, shuffledBosses.length));
+    this.questions = chosen.map((bp) =>
+      generateFromBlueprints([bp], {
+        topicId: topic.id,
+        subtopicId: bp.subtopicId || "",
+        isBoss: true,
+        record: false
+      })
+    );
     this.index = 0;
     this.results = [];
     this.inSummary = false;
@@ -404,7 +471,7 @@ export class PracticeRunner {
         <div class="revision-list">${itemsHtml}</div>
 
         <div class="results-actions">
-          ${this.mode === "quick_practice" && this.subtopic ? `<button class="btn-primary" id="practice-run-more">Run 3 More</button>` : ""}
+          ${this.mode === "quick_practice" && (this.subtopic || this.topicId) ? `<button class="btn-primary" id="practice-run-more">${this.practiceKind === "boss" ? "Run Another Boss" : this.practiceKind === "topic" ? "Run Topic Again" : "Run 3 More"}</button>` : ""}
           <button class="btn-secondary" id="practice-btn-back">${escapeHtml(this.returnLabel)}</button>
         </div>
       </div>
@@ -412,7 +479,13 @@ export class PracticeRunner {
 
     this.root.querySelector("#practice-btn-back")?.addEventListener("click", () => this._close());
     this.root.querySelector("#practice-run-more")?.addEventListener("click", () => {
-      this.startQuickPractice(this.subtopic.id, this.returnLabel);
+      if (this.practiceKind === "boss" && this.topicId) {
+        this.startBossPractice(this.topicId, this.returnLabel);
+      } else if (this.practiceKind === "topic" && this.topicId) {
+        this.startTopicPractice(this.topicId, this.returnLabel);
+      } else if (this.subtopic) {
+        this.startQuickPractice(this.subtopic.id, this.returnLabel);
+      }
     });
   }
 }

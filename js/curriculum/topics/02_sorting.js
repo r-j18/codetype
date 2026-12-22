@@ -13,11 +13,38 @@ export const TOPIC_02_SORTING = {
       id: "sort-selection",
       topicId: "02_sorting",
       title: "Selection Sort",
-      flashcard: {
-        syntax: "int minIdx = i; for (int j = i + 1; j < n; j++) if (a[j] < a[minIdx]) minIdx = j; swap(a[i], a[minIdx]);",
-        gotcha: "O(n^2) always, unstable, but performs at most n - 1 swaps.",
-        useCase: "Minimum-selection passes and minimizing writes in place."
-      },
+      flashcards: [
+        {
+          title: "Init Min Index",
+          blueprintIds: ["sel-init-min"],
+          rows: [{ code: "int minIdx = i;", note: "start of pass" }],
+          gotchas: ["Reset minIdx = i at the start of every pass"]
+        },
+        {
+          title: "Outer Pass Header",
+          blueprintIds: ["sel-outer-hdr"],
+          rows: [{ code: "for (int i = 0; i < n - 1; i++)", note: "n - 1 passes" }],
+          gotchas: ["Last element is already placed after n - 1 passes"]
+        },
+        {
+          title: "Swap Min into Place",
+          blueprintIds: ["sel-swap-end", "sel-swap-guard"],
+          rows: [{ code: "swap(a[i], a[minIdx]);", note: "≤ n-1 swaps" }],
+          gotchas: ["Guard minIdx != i to skip redundant self-swaps"]
+        },
+        {
+          title: "Track Minimum",
+          blueprintIds: ["sel-inner-cmp", "sel-inner-loop"],
+          rows: [{ code: "for (int j = i + 1; j < n; j++)", note: "scan suffix" }],
+          gotchas: ["Update minIdx = j when a[j] < a[minIdx]"]
+        },
+        {
+          title: "Inner Scan Loop",
+          blueprintIds: ["sel-inner-full", "sel-desc-cmp", "sel-init-and-scan"],
+          rows: [{ code: "if (a[j] < a[minIdx]) minIdx = j;", note: "flip > for desc" }],
+          gotchas: ["Always O(n²), unstable, O(1) extra space"]
+        }
+      ],
       blueprints: [
         {
           id: "sel-init-min",
@@ -108,11 +135,38 @@ export const TOPIC_02_SORTING = {
       id: "sort-bubble",
       topicId: "02_sorting",
       title: "Bubble Sort",
-      flashcard: {
-        syntax: "if (a[j] > a[j + 1]) { swap(a[j], a[j + 1]); swapped = true; }",
-        gotcha: "Track bool swapped = false; to exit early in O(n) on already-sorted input.",
-        useCase: "Adjacent inversions and early-exit sortedness checks."
-      },
+      flashcards: [
+        {
+          title: "Early-Exit Flag",
+          blueprintIds: ["bub-flag", "bub-early-exit"],
+          rows: [
+            { code: "bool swapped = false;", note: "before inner loop" },
+            { code: "if (!swapped) break;", note: "O(n) if sorted" }
+          ],
+          gotchas: ["Reset swapped = false on every outer pass"]
+        },
+        {
+          title: "Adjacent Swap",
+          blueprintIds: ["bub-adj-swap", "bub-swap-and-flag"],
+          rows: [{ code: "if (a[j] > a[j + 1]) swap(a[j], a[j + 1]);", note: "bubble right" }],
+          gotchas: ["Set swapped = true whenever a swap runs"]
+        },
+        {
+          title: "Loop Bounds",
+          blueprintIds: ["bub-inner-bound", "bub-outer-hdr"],
+          rows: [
+            { code: "for (int i = 0; i < n - 1; i++)", note: "outer pass" },
+            { code: "for (int j = 0; j < n - i - 1; j++)", note: "skip sorted tail" }
+          ],
+          gotchas: ["Inner bound stops at n - i - 1 to avoid OOB"]
+        },
+        {
+          title: "Swap & Count Block",
+          blueprintIds: ["bub-if-block", "bub-desc-if", "bub-inv-count"],
+          rows: [{ code: "if (a[j] > a[j + 1]) { swap(a[j], a[j + 1]); swapped = true; }", note: "flip < for desc" }],
+          gotchas: ["O(n²) worst case, stable, in place"]
+        }
+      ],
       blueprints: [
         {
           id: "bub-flag",
@@ -203,11 +257,35 @@ export const TOPIC_02_SORTING = {
       id: "sort-insertion",
       topicId: "02_sorting",
       title: "Insertion Sort",
-      flashcard: {
-        syntax: "int key = a[i], j = i - 1; while (j >= 0 && a[j] > key) { a[j + 1] = a[j]; j--; } a[j + 1] = key;",
-        gotcha: "O(n) on nearly-sorted arrays, stable, in place. Shift elements right instead of repeatedly swapping.",
-        useCase: "Nearly-sorted data and small subarrays inside hybrid sorts."
-      },
+      flashcards: [
+        {
+          title: "Pick Key",
+          blueprintIds: ["ins-key-init", "ins-outer-header"],
+          rows: [
+            { code: "for (int i = 1; i < n; i++)", note: "start at 1" },
+            { code: "int key = a[i], j = i - 1;", note: "save key" }
+          ],
+          gotchas: ["Prefix [0..i-1] is already sorted"]
+        },
+        {
+          title: "Insert Key",
+          blueprintIds: ["ins-place-key"],
+          rows: [{ code: "a[j + 1] = key;", note: "place key" }],
+          gotchas: ["j stops one slot left of the open position"]
+        },
+        {
+          title: "Shift Loop Header",
+          blueprintIds: ["ins-while-hdr", "ins-shift-step"],
+          rows: [{ code: "while (j >= 0 && a[j] > key)", note: "open slot" }],
+          gotchas: ["Check j >= 0 BEFORE indexing a[j]"]
+        },
+        {
+          title: "Shift Right & Place",
+          blueprintIds: ["ins-while-shift", "ins-while-desc", "ins-shift-and-place", "ins-shift-compact"],
+          rows: [{ code: "while (j >= 0 && a[j] > key) { a[j + 1] = a[j]; j--; }", note: "flip < for desc" }],
+          gotchas: ["O(n) on nearly-sorted input, stable, in place"]
+        }
+      ],
       blueprints: [
         {
           id: "ins-key-init",
@@ -297,11 +375,50 @@ export const TOPIC_02_SORTING = {
       id: "sort-merge",
       topicId: "02_sorting",
       title: "Merge Sort",
-      flashcard: {
-        syntax: "int mid = l + (r - l) / 2; mergeSort(a, l, mid); mergeSort(a, mid + 1, r);",
-        gotcha: "O(n log n) guaranteed, stable, O(n) extra space. Base case is if (l >= r) return;",
-        useCase: "Stable sorting, inversion counting, and divide-and-conquer."
-      },
+      flashcards: [
+        {
+          title: "Base & Midpoint",
+          blueprintIds: ["ms-base-case", "ms-mid"],
+          rows: [
+            { code: "if (l >= r) return;", note: "base case" },
+            { code: "int mid = l + (r - l) / 2;", note: "safe midpoint" }
+          ],
+          gotchas: ["Avoids int overflow vs (l + r) / 2"]
+        },
+        {
+          title: "Merge Pointers",
+          blueprintIds: ["ms-ptr-init"],
+          rows: [{ code: "int i = l, j = mid + 1;", note: "two halves" }],
+          gotchas: ["Left half is [l..mid], right is [mid+1..r]"]
+        },
+        {
+          title: "Pick Smaller",
+          blueprintIds: ["ms-cmp-push", "ms-inv-count-else"],
+          rows: [{ code: "if (a[i] <= a[j]) tmp.push_back(a[i++]); else tmp.push_back(a[j++]);", note: "<= keeps stability" }],
+          gotchas: ["Right-pick adds (mid - i + 1) inversions"]
+        },
+        {
+          title: "Drain Tails",
+          blueprintIds: ["ms-drain-left", "ms-drain-right"],
+          rows: [
+            { code: "while (i <= mid) tmp.push_back(a[i++]);", note: "left tail" },
+            { code: "while (j <= r) tmp.push_back(a[j++]);", note: "right tail" }
+          ],
+          gotchas: ["Always drain both leftover halves"]
+        },
+        {
+          title: "Recurse Halves",
+          blueprintIds: ["ms-split-calls"],
+          rows: [{ code: "mergeSort(a, l, mid); mergeSort(a, mid + 1, r);", note: "O(n log n)" }],
+          gotchas: ["Stable sort using O(n) extra buffer space"]
+        },
+        {
+          title: "Copy Back",
+          blueprintIds: ["ms-copy-back"],
+          rows: [{ code: "for (int k = 0; k < (int)tmp.size(); k++) a[l + k] = tmp[k];", note: "offset by l" }],
+          gotchas: ["Write starting at a[l + k], not a[k]"]
+        }
+      ],
       blueprints: [
         {
           id: "ms-base-case",
@@ -401,11 +518,44 @@ export const TOPIC_02_SORTING = {
       id: "sort-quick-stl",
       topicId: "02_sorting",
       title: "Quick Sort & STL sort",
-      flashcard: {
-        syntax: "sort(v.begin(), v.end()); | sort(v.begin(), v.end(), greater<int>());",
-        gotcha: "Custom comparators must enforce strict weak ordering (< or >, never <= or >=) to avoid UB.",
-        useCase: "Fast in-place sorting, Lomuto partition, and custom pair/struct ordering."
-      },
+      flashcards: [
+        {
+          title: "STL Sort Ascending",
+          blueprintIds: ["stl-sort-asc", "stl-sort-range"],
+          rows: [
+            { code: "sort(v.begin(), v.end());", note: "asc · O(n log n)" },
+            { code: "sort(v.begin(), v.begin() + k);", note: "first k items" }
+          ],
+          gotchas: ["Second iterator is exclusive: [begin, end)"]
+        },
+        {
+          title: "Lomuto Pivot",
+          blueprintIds: ["qs-pivot-pick", "qs-lomuto-swap"],
+          rows: [
+            { code: "int p = a[r];", note: "pick pivot" },
+            { code: "if (a[j] <= p) swap(a[i++], a[j]);", note: "partition <= p" }
+          ],
+          gotchas: ["Place pivot at a[i] after the loop ends"]
+        },
+        {
+          title: "Desc & is_sorted",
+          blueprintIds: ["stl-sort-desc", "stl-is-sorted"],
+          rows: [
+            { code: "sort(v.begin(), v.end(), greater<int>());", note: "descending" },
+            { code: "bool ok = is_sorted(v.begin(), v.end());", note: "check order" }
+          ],
+          gotchas: ["Use stable_sort if equal order matters"]
+        },
+        {
+          title: "Custom Lambda Sort",
+          blueprintIds: ["stl-sort-lambda", "stl-sort-abs-lambda", "stl-sort-len-lambda"],
+          rows: [
+            { code: "sort(v.begin(), v.end(),", note: "custom lambda" },
+            { code: "  [](const auto& a, const auto& b) { return a < b; });", note: "strict weak" }
+          ],
+          gotchas: ["Comparators must use < or >, never <= or >="]
+        }
+      ],
       blueprints: [
         {
           id: "stl-sort-asc",

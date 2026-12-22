@@ -13,11 +13,38 @@ export const TOPIC_07_BIT_MATH = {
       id: "bm-digits-rev",
       topicId: "07_bit_math",
       title: "Digits & Int Reversal",
-      flashcard: {
-        syntax: "int d = n % 10; rev = rev * 10 + d; n /= 10;",
-        gotcha: "Check overflow before rev * 10 + d: rev > INT_MAX / 10 (or use long long while accumulating).",
-        useCase: "Reverse integer, palindrome number, sum/count of digits, and Armstrong checks."
-      },
+      flashcards: [
+        {
+          title: "Extract & Drop Digit",
+          blueprintIds: ["bm-last-dig", "bm-drop-dig", "bm-while-digits", "bm-sum-dig-step"],
+          rows: [
+            { code: "int d = n % 10;", note: "last digit" },
+            { code: "n /= 10;", note: "drop digit" }
+          ],
+          gotchas: ["Loop while (n > 0) runs O(log₁₀ n) times"]
+        },
+        {
+          title: "Append Digit",
+          blueprintIds: ["bm-push-dig", "bm-rev-step"],
+          rows: [{ code: "rev = rev * 10 + d;", note: "build reverse" }],
+          gotchas: ["Check overflow before multiplying by 10"]
+        },
+        {
+          title: "Overflow Guard",
+          blueprintIds: ["bm-overflow-guard"],
+          rows: [{ code: "if (rev > INT_MAX / 10 || rev < INT_MIN / 10) return 0;", note: "32-bit guard" }],
+          gotchas: ["Check BEFORE computing rev * 10 + d"]
+        },
+        {
+          title: "Half-Reverse Palindrome",
+          blueprintIds: ["bm-half-rev-while", "bm-half-pal-ret"],
+          rows: [
+            { code: "while (x > rev) { rev = rev * 10 + x % 10; x /= 10; }", note: "reverse half" },
+            { code: "return x == rev || x == rev / 10;", note: "even or odd" }
+          ],
+          gotchas: ["Handles negative/trailing-0 cases first"]
+        }
+      ],
       blueprints: [
         {
           id: "bm-last-dig",
@@ -106,11 +133,44 @@ export const TOPIC_07_BIT_MATH = {
       id: "bm-gcd-primes-mod",
       topicId: "07_bit_math",
       title: "GCD, Primes & Modulo",
-      flashcard: {
-        syntax: "int g = gcd(a, b); | for (int d = 2; d * d <= n; d++) | ans = (ans + x) % MOD;",
-        gotcha: "Loop d * d <= n (avoid sqrt floating-point rounding). In C++17+, std::gcd and std::lcm are built in!",
-        useCase: "Euclid's GCD/LCM, trial division primality, sieve of Eratosthenes, modular arithmetic."
-      },
+      flashcards: [
+        {
+          title: "GCD & LCM",
+          blueprintIds: ["bm-stl-gcd", "bm-lcm-safe"],
+          rows: [
+            { code: "int g = gcd(a, b);", note: "C++17 built-in" },
+            { code: "int res = (a / gcd(a, b)) * b;", note: "overflow-safe" }
+          ],
+          gotchas: ["Divide by gcd(a, b) BEFORE multiplying by b"]
+        },
+        {
+          title: "Euclidean Step",
+          blueprintIds: ["bm-euclid-step"],
+          rows: [{ code: "int r = a % b; a = b; b = r;", note: "loop while b != 0" }],
+          gotchas: ["When b hits 0, a holds the GCD"]
+        },
+        {
+          title: "Trial Division & Prime",
+          blueprintIds: ["bm-prime-le1", "bm-trial-hdr", "bm-div-pair"],
+          rows: [{ code: "for (int d = 2; d * d <= n; d++)", note: "up to √n" }],
+          gotchas: ["Use d * d <= n; return false for n <= 1"]
+        },
+        {
+          title: "Sieve Inner Loop",
+          blueprintIds: ["bm-sieve-inner"],
+          rows: [{ code: "for (int j = p * p; j <= n; j += p) isP[j] = false;", note: "start at p²" }],
+          gotchas: ["Multiples below p² were already crossed off"]
+        },
+        {
+          title: "Safe Modulo",
+          blueprintIds: ["bm-mod-add", "bm-mod-sub-pos"],
+          rows: [
+            { code: "ans = (ans + x) % MOD;", note: "mod add" },
+            { code: "ans = ((a - b) % MOD + MOD) % MOD;", note: "non-negative sub" }
+          ],
+          gotchas: ["Add + MOD before final % for subtraction"]
+        }
+      ],
       blueprints: [
         {
           id: "bm-mod-add",
@@ -203,11 +263,32 @@ export const TOPIC_07_BIT_MATH = {
       id: "bm-bit-masks",
       topicId: "07_bit_math",
       title: "Bit Check, Set, Clear & Toggle",
-      flashcard: {
-        syntax: "(mask >> k) & 1 | mask | (1 << k) | mask & ~(1 << k) | mask ^ (1 << k)",
-        gotcha: "Wrap bitwise checks in parentheses because == and != bind tighter than &!",
-        useCase: "Bitmask DP, subset flags, checking/setting/clearing/toggling individual bits."
-      },
+      flashcards: [
+        {
+          title: "Set, Clear & Toggle",
+          blueprintIds: ["bm-set-bit", "bm-clear-bit", "bm-toggle-bit", "bm-copy-set-bit"],
+          rows: [
+            { code: "mask |= (1 << k);", note: "set · &= ~ clear" },
+            { code: "mask ^= (1 << k);", note: "toggle bit k" }
+          ],
+          gotchas: ["Use 1LL << k when k >= 31"]
+        },
+        {
+          title: "Check / Extract Bit",
+          blueprintIds: ["bm-check-bit-if", "bm-extract-bit", "bm-odd-even"],
+          rows: [{ code: "(mask >> k) & 1", note: "bit value 0 or 1" }],
+          gotchas: ["Wrap & in parens because == binds tighter"]
+        },
+        {
+          title: "All Subsets Mask",
+          blueprintIds: ["bm-subset-loop", "bm-all-ones"],
+          rows: [
+            { code: "for (int mask = 0; mask < (1 << n); mask++)", note: "2ⁿ subsets" },
+            { code: "int full = (1 << k) - 1;", note: "k ones" }
+          ],
+          gotchas: ["(1 << k) - 1 sets bits 0 through k - 1"]
+        }
+      ],
       blueprints: [
         {
           id: "bm-set-bit",
@@ -298,11 +379,44 @@ export const TOPIC_07_BIT_MATH = {
       id: "bm-xor-tricks",
       topicId: "07_bit_math",
       title: "XOR & n & (n - 1) Tricks",
-      flashcard: {
-        syntax: "ans ^= x; | n & (n - 1) | bool p2 = n > 0 && (n & (n - 1)) == 0;",
-        gotcha: "n & (n - 1) clears the lowest set bit. Guard power-of-two with n > 0 because 0 & -1 == 0!",
-        useCase: "Single Number, Power of Two, Brian Kernighan popcount, missing number."
-      },
+      flashcards: [
+        {
+          title: "XOR Cancel",
+          blueprintIds: ["bm-xor-acc", "bm-single-num-loop", "bm-missing-xor"],
+          rows: [{ code: "ans ^= x;", note: "pairs cancel" }],
+          gotchas: ["x ^ x == 0 and x ^ 0 == x"]
+        },
+        {
+          title: "Clear Lowest Set Bit",
+          blueprintIds: ["bm-clear-lsb", "bm-kernighan-loop"],
+          rows: [{ code: "n &= (n - 1);", note: "strip LSB" }],
+          gotchas: ["Loop while n > 0 counts set bits"]
+        },
+        {
+          title: "Popcount Built-in",
+          blueprintIds: ["bm-popcount-builtin"],
+          rows: [{ code: "int cnt = __builtin_popcount(n);", note: "count 1-bits" }],
+          gotchas: ["Use __builtin_popcountll for long long"]
+        },
+        {
+          title: "Power of Two",
+          blueprintIds: ["bm-pow2-check"],
+          rows: [{ code: "n > 0 && (n & (n - 1)) == 0", note: "guard n > 0" }],
+          gotchas: ["Guard n > 0 because 0 & -1 == 0"]
+        },
+        {
+          title: "Isolate Lowest 1-Bit",
+          blueprintIds: ["bm-lowest-set-bit"],
+          rows: [{ code: "int lsb = n & -n;", note: "Fenwick trick" }],
+          gotchas: ["Two's complement -n flips and adds 1"]
+        },
+        {
+          title: "XOR Swap",
+          blueprintIds: ["bm-xor-swap"],
+          rows: [{ code: "a ^= b; b ^= a; a ^= b;", note: "temp-free swap" }],
+          gotchas: ["Never XOR-swap a variable with itself"]
+        }
+      ],
       blueprints: [
         {
           id: "bm-xor-acc",

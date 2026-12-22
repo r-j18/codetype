@@ -104,6 +104,9 @@ export function createDefaultState() {
       recentDeltas: [],
       timeStats: createDefaultTimeStats()
     },
+    library: {
+      bookmarks: []
+    },
     attemptLog: []
   };
 }
@@ -187,6 +190,13 @@ function normalizeState(raw) {
         ? raw.playerRank.recentDeltas.slice(-50)
         : [],
       timeStats: normalizeTimeStats(raw.playerRank?.timeStats)
+    },
+    library: {
+      bookmarks: Array.isArray(raw.library?.bookmarks)
+        ? [...new Set(raw.library.bookmarks.filter((id) => typeof id === "string" && id.trim().length > 0))]
+        : Array.isArray(raw.bookmarks)
+          ? [...new Set(raw.bookmarks.filter((id) => typeof id === "string" && id.trim().length > 0))]
+          : []
     },
     attemptLog: Array.isArray(raw.attemptLog) ? [...raw.attemptLog] : []
   };
@@ -295,6 +305,39 @@ export function markFlashcardSeen(subtopicId) {
     s.endless.seenFlashcards.push(subtopicId);
     saveState(s);
   }
+}
+
+export function getLibraryBookmarks() {
+  const s = getState();
+  return Array.isArray(s.library?.bookmarks) ? [...s.library.bookmarks] : [];
+}
+
+export function setLibraryBookmarks(ids) {
+  const s = getState();
+  if (!s.library || typeof s.library !== "object") s.library = { bookmarks: [] };
+  s.library.bookmarks = Array.isArray(ids)
+    ? [...new Set(ids.filter((id) => typeof id === "string" && id.trim().length > 0))]
+    : [];
+  saveState(s);
+  return [...s.library.bookmarks];
+}
+
+export function toggleLibraryBookmark(bookId) {
+  if (!bookId || typeof bookId !== "string") return { bookmarked: false, bookmarks: getLibraryBookmarks() };
+  const s = getState();
+  if (!s.library || typeof s.library !== "object") s.library = { bookmarks: [] };
+  const cur = new Set(Array.isArray(s.library.bookmarks) ? s.library.bookmarks : []);
+  let bookmarked;
+  if (cur.has(bookId)) {
+    cur.delete(bookId);
+    bookmarked = false;
+  } else {
+    cur.add(bookId);
+    bookmarked = true;
+  }
+  s.library.bookmarks = [...cur];
+  saveState(s);
+  return { bookmarked, bookmarks: [...s.library.bookmarks] };
 }
 
 export function hasSeenFlashcard(subtopicId) {

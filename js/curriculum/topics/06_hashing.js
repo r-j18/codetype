@@ -13,11 +13,47 @@ export const TOPIC_06_HASHING = {
       id: "hash-map-ops",
       topicId: "06_hashing",
       title: "unordered_map Ops",
-      flashcard: {
-        syntax: "unordered_map<int, int> mp; | mp[k] = v; | if (mp.count(k)) | mp.erase(k);",
-        gotcha: "Reading mp[k] inserts a default 0 entry if k is missing! Use mp.count(k) or mp.find(k) to check existence safely.",
-        useCase: "O(1) average key-value lookup, index maps, caching, and grouping."
-      },
+      flashcards: [
+        {
+          title: "Declare & Set",
+          blueprintIds: ["hm-decl", "hm-insert-kv"],
+          rows: [
+            { code: "unordered_map<int, int> mp;", note: "O(1) avg map" },
+            { code: "mp[k] = v;", note: "insert / update" }
+          ],
+          gotchas: ["Keys are unordered with average O(1) lookup"]
+        },
+        {
+          title: "Erase Key",
+          blueprintIds: ["hm-erase"],
+          rows: [{ code: "mp.erase(k);", note: "remove key" }],
+          gotchas: ["Safe to call even if key is absent"]
+        },
+        {
+          title: "Safe Lookup",
+          blueprintIds: ["hm-count-if", "hm-read-or-zero"],
+          rows: [{ code: "if (mp.count(k))", note: "no auto-insert" }],
+          gotchas: ["Reading mp[k] inserts default 0 if missing"]
+        },
+        {
+          title: "Loop by Ref",
+          blueprintIds: ["hm-loop-auto-ref"],
+          rows: [{ code: "for (const auto& p : mp)", note: "p.first / p.second" }],
+          gotchas: ["Avoid copying entries on each iteration"]
+        },
+        {
+          title: "Find & Iterator Guard",
+          blueprintIds: ["hm-find-guard", "hm-it-lookup"],
+          rows: [{ code: "auto it = mp.find(k); if (it != mp.end())", note: "single lookup" }],
+          gotchas: ["find() avoids hashing the key twice"]
+        },
+        {
+          title: "Structured Binding",
+          blueprintIds: ["hm-loop-bind"],
+          rows: [{ code: "for (const auto& [k, v] : mp)", note: "C++17 unpack" }],
+          gotchas: ["Use const auto& so keys stay immutable"]
+        }
+      ],
       blueprints: [
         {
           id: "hm-decl",
@@ -108,11 +144,50 @@ export const TOPIC_06_HASHING = {
       id: "hash-set-dedup",
       topicId: "06_hashing",
       title: "unordered_set & Dedup",
-      flashcard: {
-        syntax: "unordered_set<int> seen(nums.begin(), nums.end()); | if (seen.count(x)) return true;",
-        gotcha: "unordered_set gives O(1) average lookup/insert with no ordering; construct from iterators to deduplicate in one line.",
-        useCase: "Contains Duplicate, Longest Consecutive Sequence, and fast membership sets."
-      },
+      flashcards: [
+        {
+          title: "Declare & Insert",
+          blueprintIds: ["hs-decl", "hs-insert"],
+          rows: [
+            { code: "unordered_set<int> st;", note: "unique · O(1)" },
+            { code: "st.insert(x);", note: "add element" }
+          ],
+          gotchas: ["Duplicates are ignored automatically"]
+        },
+        {
+          title: "Check Seen",
+          blueprintIds: ["hs-count-ret"],
+          rows: [{ code: "if (st.count(x)) return true;", note: "O(1) avg" }],
+          gotchas: ["Returns 0 or 1 in O(1) average time"]
+        },
+        {
+          title: "One-Line Dedup",
+          blueprintIds: ["hs-init-vec", "hs-size-dup"],
+          rows: [{ code: "unordered_set<int> st(a.begin(), a.end());", note: "from iterators" }],
+          gotchas: ["st.size() < a.size() means duplicates exist"]
+        },
+        {
+          title: "Insert Return Pair",
+          blueprintIds: ["hs-insert-check"],
+          rows: [{ code: "if (!st.insert(x).second) return true;", note: "already present" }],
+          gotchas: [".second is false if x was already in set"]
+        },
+        {
+          title: "Consecutive Sequence",
+          blueprintIds: ["hs-consec-start", "hs-consec-while"],
+          rows: [
+            { code: "if (st.count(x - 1)) continue;", note: "only start roots" },
+            { code: "while (st.count(cur + 1)) cur++;", note: "grow streak" }
+          ],
+          gotchas: ["Only start counting when x - 1 is absent"]
+        },
+        {
+          title: "Erase on Match",
+          blueprintIds: ["hs-intersect-push"],
+          rows: [{ code: "if (st.count(x)) { res.push_back(x); st.erase(x); }", note: "unique intersect" }],
+          gotchas: ["Erasing prevents pushing duplicates to res"]
+        }
+      ],
       blueprints: [
         {
           id: "hs-decl",
@@ -204,11 +279,50 @@ export const TOPIC_06_HASHING = {
       id: "hash-freq-count",
       topicId: "06_hashing",
       title: "Frequency Counting",
-      flashcard: {
-        syntax: "unordered_map<int, int> freq; for (int x : nums) freq[x]++;",
-        gotcha: "Erase a key when its decremented count hits 0 if you rely on freq.size() for distinct count!",
-        useCase: "Majority element, top-K frequent, group counts, and multiset matching."
-      },
+      flashcards: [
+        {
+          title: "Count Occurrences",
+          blueprintIds: ["hf-inc", "hf-dec", "hf-loop-count"],
+          rows: [
+            { code: "for (int x : a) mp[x]++;", note: "build · O(n)" },
+            { code: "mp[x]--;", note: "decrement" }
+          ],
+          gotchas: ["mp[x] auto-initializes missing keys to 0"]
+        },
+        {
+          title: "Erase Zero Count",
+          blueprintIds: ["hf-dec-erase"],
+          rows: [{ code: "if (--mp[x] == 0) mp.erase(x);", note: "exact distincts" }],
+          gotchas: ["mp.size() then equals active unique count"]
+        },
+        {
+          title: "Majority Check",
+          blueprintIds: ["hf-majority-check"],
+          rows: [{ code: "if (++mp[x] > n / 2) return x;", note: "early return" }],
+          gotchas: ["Pre-increment ++mp[x] checks the updated count"]
+        },
+        {
+          title: "Scan Max Freq",
+          blueprintIds: ["hf-max-freq"],
+          rows: [{ code: "for (const auto& p : mp) best = max(best, p.second);", note: "p.second = count" }],
+          gotchas: ["Use const auto& to avoid copying pairs"]
+        },
+        {
+          title: "Group Anagrams",
+          blueprintIds: ["hf-group-anagram"],
+          rows: [{ code: "string key = s; sort(key.begin(), key.end()); mp[key].push_back(s);", note: "sorted key" }],
+          gotchas: ["All anagrams share the exact same sorted key"]
+        },
+        {
+          title: "Collect & Bucket",
+          blueprintIds: ["hf-collect-k", "hf-bucket-fill"],
+          rows: [
+            { code: "for (const auto& [val, c] : mp)", note: "C++17 unpack" },
+            { code: "  buckets[c].push_back(val);", note: "group by freq" }
+          ],
+          gotchas: ["Bucket index c ranges from 0 to n"]
+        }
+      ],
       blueprints: [
         {
           id: "hf-inc",
@@ -297,11 +411,47 @@ export const TOPIC_06_HASHING = {
       id: "hash-complement-prefix",
       topicId: "06_hashing",
       title: "Complement & Prefix Maps",
-      flashcard: {
-        syntax: "int need = target - nums[i]; if (mp.count(need)) return {mp[need], i}; mp[nums[i]] = i;",
-        gotcha: "Check the complement BEFORE inserting the current element in Two Sum; seed mp[0] = 1 for Subarray Sum = K.",
-        useCase: "Two Sum, Subarray Sum Equals K, and Longest Subarray With Sum K."
-      },
+      flashcards: [
+        {
+          title: "Compute Complement",
+          blueprintIds: ["hc-need"],
+          rows: [{ code: "int need = t - x;", note: "target pair" }],
+          gotchas: ["Check need in map BEFORE inserting current x"]
+        },
+        {
+          title: "Seed Prefix Map",
+          blueprintIds: ["hc-seed-pref"],
+          rows: [{ code: "mp[0] = 1;", note: "empty prefix" }],
+          gotchas: ["Counts subarrays starting right at index 0"]
+        },
+        {
+          title: "Store Index",
+          blueprintIds: ["hc-store-idx", "hc-keep-first-idx"],
+          rows: [{ code: "mp[a[i]] = i;", note: "save position" }],
+          gotchas: ["For longest subarray, store index only if absent"]
+        },
+        {
+          title: "Two-Sum Check",
+          blueprintIds: ["hc-twosum-check", "hc-twosum-body"],
+          rows: [
+            { code: "int need = t - a[i];", note: "complement" },
+            { code: "if (mp.count(need)) return {mp[need], i};", note: "hit · O(1)" }
+          ],
+          gotchas: ["Insert mp[a[i]] = i AFTER checking need"]
+        },
+        {
+          title: "Subarray Sum = K",
+          blueprintIds: ["hc-subsum-add", "hc-subsum-step"],
+          rows: [{ code: "if (mp.count(s - k)) cnt += mp[s - k];", note: "count matches" }],
+          gotchas: ["Increment mp[s]++ AFTER adding to cnt"]
+        },
+        {
+          title: "Longest Subarray K",
+          blueprintIds: ["hc-longest-k"],
+          rows: [{ code: "if (mp.count(s - k)) ans = max(ans, i - mp[s - k]);", note: "keep earliest" }],
+          gotchas: ["Store mp[s] = i only when s is not yet in mp"]
+        }
+      ],
       blueprints: [
         {
           id: "hc-need",

@@ -13,11 +13,44 @@ export const TOPIC_03_ARRAYS = {
       id: "arr-scans",
       topicId: "03_arrays",
       title: "Single-Pass Scans",
-      flashcard: {
-        syntax: "int mx = a[0]; for (int x : a) mx = max(mx, x);",
-        gotcha: "Initialize mx = a[0] (or INT_MIN), never 0, so all-negative arrays return the true maximum.",
-        useCase: "Max/min element, second largest, sortedness check, and best buy/sell stock."
-      },
+      flashcards: [
+        {
+          title: "Seed & Track Max",
+          blueprintIds: ["scan-init-max", "scan-minmax-upd"],
+          rows: [
+            { code: "int mx = a[0];", note: "seed from input" },
+            { code: "best = max(best, x);", note: "or min()" }
+          ],
+          gotchas: ["Never init mx = 0 — breaks on all-negative arrays"]
+        },
+        {
+          title: "Check Sorted Step",
+          blueprintIds: ["scan-is-sorted-step", "scan-sorted-loop"],
+          rows: [{ code: "if (a[i] < a[i - 1]) return false;", note: "start i = 1" }],
+          gotchas: ["Loop from i = 1 to avoid reading a[-1]"]
+        },
+        {
+          title: "Count & Streak",
+          blueprintIds: ["scan-count-match", "scan-max-streak"],
+          rows: [
+            { code: "if (a[i] == t) cnt++;", note: "count match" },
+            { code: "cur++; best = max(best, cur);", note: "extend streak" }
+          ],
+          gotchas: ["Reset cur = 0 when the streak breaks"]
+        },
+        {
+          title: "Second Largest",
+          blueprintIds: ["scan-second-max", "scan-first-max-shift"],
+          rows: [{ code: "if (x > f) { s = f; f = x; } else if (x > s && x < f) s = x;", note: "distinct 2nd" }],
+          gotchas: ["Guard x < f so duplicates don't overwrite s"]
+        },
+        {
+          title: "Best Stock Profit",
+          blueprintIds: ["scan-stock-profit"],
+          rows: [{ code: "mn = min(mn, p); ans = max(ans, p - mn);", note: "buy low first" }],
+          gotchas: ["Update min price before computing p - mn"]
+        }
+      ],
       blueprints: [
         {
           id: "scan-minmax-upd",
@@ -116,11 +149,44 @@ export const TOPIC_03_ARRAYS = {
       id: "arr-inplace",
       topicId: "03_arrays",
       title: "In-Place Edits",
-      flashcard: {
-        syntax: "reverse(v.begin(), v.end()); | rotate(v.begin(), v.begin() + k, v.end());",
-        gotcha: "Always normalize k %= n before rotating! rotate(begin, begin + k, end) shifts LEFT by k.",
-        useCase: "Reverse array, rotate by k, move zeroes, and in-place compaction."
-      },
+      flashcards: [
+        {
+          title: "Reverse Vector",
+          blueprintIds: ["arr-reverse-all", "arr-swap-ends"],
+          rows: [{ code: "reverse(v.begin(), v.end());", note: "in-place · O(n)" }],
+          gotchas: ["Reverses [begin, end) in O(1) extra space"]
+        },
+        {
+          title: "Normalize k",
+          blueprintIds: ["arr-mod-k"],
+          rows: [{ code: "k %= n;", note: "wrap k < n" }],
+          gotchas: ["Always normalize k %= n before rotating"]
+        },
+        {
+          title: "Rotate Left",
+          blueprintIds: ["arr-rotate-left"],
+          rows: [{ code: "rotate(v.begin(), v.begin() + k, v.end());", note: "shift left k" }],
+          gotchas: ["rotate(begin, begin + k, end) shifts LEFT by k"]
+        },
+        {
+          title: "Reverse Subrange",
+          blueprintIds: ["arr-reverse-sub", "arr-reverse-tail", "arr-reverse-lr"],
+          rows: [{ code: "reverse(v.begin() + l, v.begin() + r + 1);", note: "inclusive [l, r]" }],
+          gotchas: ["End iterator is exclusive — add + 1 for r"]
+        },
+        {
+          title: "Move Zeroes",
+          blueprintIds: ["arr-move-zero"],
+          rows: [{ code: "if (a[i] != 0) swap(a[j++], a[i]);", note: "compact left" }],
+          gotchas: ["Only advance write pointer j for non-zeros"]
+        },
+        {
+          title: "Erase Duplicates",
+          blueprintIds: ["arr-unique-erase"],
+          rows: [{ code: "v.erase(unique(v.begin(), v.end()), v.end());", note: "sorted dedup" }],
+          gotchas: ["unique() only removes consecutive duplicates"]
+        }
+      ],
       blueprints: [
         {
           id: "arr-swap-ends",
@@ -209,11 +275,50 @@ export const TOPIC_03_ARRAYS = {
       id: "arr-prefix-sum",
       topicId: "03_arrays",
       title: "Prefix Sum",
-      flashcard: {
-        syntax: "pref[i + 1] = pref[i] + a[i]; | int s = pref[r + 1] - pref[l];",
-        gotcha: "Allocate size n + 1 with pref[0] = 0 to avoid special-casing l == 0.",
-        useCase: "O(1) range sum queries, pivot index, and difference arrays."
-      },
+      flashcards: [
+        {
+          title: "Prefix Init & Step",
+          blueprintIds: ["pref-decl", "pref-step", "pref-build-loop"],
+          rows: [
+            { code: "vector<int> pref(n + 1, 0);", note: "size n + 1" },
+            { code: "pref[i + 1] = pref[i] + a[i];", note: "build · O(n)" }
+          ],
+          gotchas: ["pref[0] = 0 avoids special-casing l == 0"]
+        },
+        {
+          title: "Range Sum Query",
+          blueprintIds: ["pref-range"],
+          rows: [{ code: "int s = pref[r + 1] - pref[l];", note: "sum[l..r] · O(1)" }],
+          gotchas: ["Inclusive [l, r] uses r + 1 minus l"]
+        },
+        {
+          title: "partial_sum / In-Place",
+          blueprintIds: ["pref-partial", "pref-inplace-step"],
+          rows: [
+            { code: "partial_sum(a.begin(), a.end(), pref.begin() + 1);", note: "STL build" },
+            { code: "a[i] += a[i - 1];", note: "in-place step" }
+          ],
+          gotchas: ["Start in-place loop at i = 1"]
+        },
+        {
+          title: "Pivot Index Check",
+          blueprintIds: ["pref-pivot-check"],
+          rows: [{ code: "if (left == tot - left - a[i])", note: "left == right" }],
+          gotchas: ["Subtract a[i] because pivot is excluded"]
+        },
+        {
+          title: "Difference Array",
+          blueprintIds: ["pref-diff"],
+          rows: [{ code: "d[l] += x; d[r + 1] -= x;", note: "range add · O(1)" }],
+          gotchas: ["Allocate d of size n + 1 to guard r + 1"]
+        },
+        {
+          title: "Suffix Sum Step",
+          blueprintIds: ["pref-suffix-step"],
+          rows: [{ code: "suf[i] = suf[i + 1] + a[i];", note: "walk right→left" }],
+          gotchas: ["Loop backwards from i = n - 1 down to 0"]
+        }
+      ],
       blueprints: [
         {
           id: "pref-step",
@@ -302,11 +407,47 @@ export const TOPIC_03_ARRAYS = {
       id: "arr-kadane",
       topicId: "03_arrays",
       title: "Kadane's Algorithm",
-      flashcard: {
-        syntax: "cur = max(x, cur + x); best = max(best, cur);",
-        gotcha: "Initialize best = a[0] (or INT_MIN), never 0, so all-negative arrays still work.",
-        useCase: "Maximum subarray sum in O(n) time and O(1) space."
-      },
+      flashcards: [
+        {
+          title: "Kadane Init",
+          blueprintIds: ["kad-init"],
+          rows: [{ code: "int cur = 0, best = a[0];", note: "seed from input" }],
+          gotchas: ["Seed best with a[0], never 0"]
+        },
+        {
+          title: "Kadane Step",
+          blueprintIds: ["kad-cur", "kad-best", "kad-both", "kad-add-best"],
+          rows: [
+            { code: "cur = max(x, cur + x);", note: "restart / extend" },
+            { code: "best = max(best, cur);", note: "global max" }
+          ],
+          gotchas: ["Runs in O(n) time and O(1) space"]
+        },
+        {
+          title: "Reset Negative Cur",
+          blueprintIds: ["kad-reset"],
+          rows: [{ code: "if (cur < 0) cur = 0;", note: "drop drag" }],
+          gotchas: ["Update best BEFORE resetting cur = 0"]
+        },
+        {
+          title: "Min Subarray Sum",
+          blueprintIds: ["kad-min-cur"],
+          rows: [{ code: "cur = min(x, cur + x);", note: "inverse Kadane" }],
+          gotchas: ["Used inside circular max subarray sum"]
+        },
+        {
+          title: "Circular Subarray",
+          blueprintIds: ["kad-circ-ans"],
+          rows: [{ code: "return mx < 0 ? mx : max(mx, tot - mn);", note: "wrap-around" }],
+          gotchas: ["Guard mx < 0 so all-negative doesn't return 0"]
+        },
+        {
+          title: "Max Product Swap",
+          blueprintIds: ["kad-prod-swap"],
+          rows: [{ code: "if (x < 0) swap(mx, mn);", note: "flip signs" }],
+          gotchas: ["Negative x turns min product into max"]
+        }
+      ],
       blueprints: [
         {
           id: "kad-cur",
@@ -395,11 +536,50 @@ export const TOPIC_03_ARRAYS = {
       id: "arr-matrix",
       topicId: "03_arrays",
       title: "2D Matrix Basics",
-      flashcard: {
-        syntax: "swap(mat[i][j], mat[j][i]); | reverse(row.begin(), row.end());",
-        gotcha: "Transpose inner loop starts at j = i + 1; starting at 0 swaps every cell twice!",
-        useCase: "Matrix transpose, 90-degree clockwise rotation, diagonals, and spiral traversal."
-      },
+      flashcards: [
+        {
+          title: "Transpose Mirror",
+          blueprintIds: ["mat-swap-diag", "mat-transpose-inner"],
+          rows: [
+            { code: "for (int j = i + 1; j < n; j++)", note: "upper triangle" },
+            { code: "swap(mat[i][j], mat[j][i]);", note: "mirror cell" }
+          ],
+          gotchas: ["Starting j at 0 swaps every cell twice"]
+        },
+        {
+          title: "Diagonals",
+          blueprintIds: ["mat-diag-sum", "mat-anti-diag", "mat-both-diags"],
+          rows: [
+            { code: "sum += m[i][i];", note: "main diag" },
+            { code: "sum += m[i][n - 1 - i];", note: "anti-diag" }
+          ],
+          gotchas: ["Guard i != n - 1 - i to skip double-counting center"]
+        },
+        {
+          title: "Flip Rows (90° CW)",
+          blueprintIds: ["mat-rev-row"],
+          rows: [{ code: "for (auto& row : m) reverse(row.begin(), row.end());", note: "after transpose" }],
+          gotchas: ["Transpose + reverse each row rotates 90° CW"]
+        },
+        {
+          title: "4-Dir Offsets",
+          blueprintIds: ["mat-dirs-decl"],
+          rows: [{ code: "int d[4][2] = {{1,0}, {-1,0}, {0,1}, {0,-1}};", note: "grid BFS/DFS" }],
+          gotchas: ["Covers down, up, right, and left neighbors"]
+        },
+        {
+          title: "Spiral Bounds",
+          blueprintIds: ["mat-spiral-hdr"],
+          rows: [{ code: "while (t <= b && l <= r)", note: "shrink walls" }],
+          gotchas: ["Re-check t <= b and l <= r before bottom/left"]
+        },
+        {
+          title: "1D to 2D Index",
+          blueprintIds: ["mat-flat-idx"],
+          rows: [{ code: "int v = m[mid / c][mid % c];", note: "c = num cols" }],
+          gotchas: ["Always divide/mod by COLS, never rows"]
+        }
+      ],
       blueprints: [
         {
           id: "mat-swap-diag",

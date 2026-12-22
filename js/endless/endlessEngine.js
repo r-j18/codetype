@@ -5,6 +5,11 @@
 // mandatory Remediation Gate, and unpredictable cross-topic callbacks.
 
 import { TOPICS, BANDS, BAND_LABELS, getTopicById, getSubtopicById } from "../curriculum/topics/index.js";
+import {
+  normalizeFlashcards,
+  findCardIndexForBlueprint,
+  getCardIndicesForTier
+} from "../curriculum/flashcard.js";
 import { generateQuestion, generateFromBlueprints } from "../curriculum/generator.js";
 import {
   getSubtopicRating,
@@ -67,6 +72,8 @@ export class EndlessEngine {
     this.bossOrder = [];
     this.bossTierLabel = "LIGHT"; // "LIGHT" | "HARD"
     this.skippedFlashcardForSub = new Set();
+    this.fcCursorBySub = new Map();
+    this.currentCardIndex = null;
 
     // Current task state
     this.currentTask = null;
@@ -295,6 +302,8 @@ export class EndlessEngine {
     this.transitioning = false;
     this.currentTaskRRBlocked = false;
     this.skippedFlashcardForSub.clear();
+    this.fcCursorBySub.clear();
+    this.currentCardIndex = null;
     this.subtopicOrder = [];
     this.bossOrder = [];
     this.currentTask = null;
@@ -381,8 +390,23 @@ export class EndlessEngine {
     if (currentTopicId) {
       const topic = getTopicById(currentTopicId);
       if (this.subtopicOrder.length === 0 || this.subtopicOrder[0]?.topicId !== currentTopicId) {
-        // Lightly shuffle subtopics inside the topic
-        this.subtopicOrder = shuffle(topic.subtopics).map((s) => ({ topicId: topic.id, id: s.id }));
+        // Lightly shuffle subtopics; unmastered subtopics step 1 card -> 1 matching question
+        this.subtopicOrder = shuffle(topic.subtopics).flatMap((s) => {
+          const rating = getSubtopicRating(s.id);
+          if (isMastered(rating)) {
+            return [{ topicId: topic.id, id: s.id, cardIndex: 0 }];
+          }
+          const tier = ratingToTier(rating);
+          const cardIndices = getCardIndicesForTier(s, tier);
+          if (cardIndices.length === 0) {
+            return [{ topicId: topic.id, id: s.id, cardIndex: 0 }];
+          }
+          return shuffle(cardIndices).map((cardIndex) => ({
+            topicId: topic.id,
+            id: s.id,
+            cardIndex
+          }));
+        });
       }
       if (this.bossOrder.length === 0 || this.bossOrder[0]?.topicId !== currentTopicId) {
         this._prepareBossOrder(topic);
@@ -477,6 +501,7 @@ export class EndlessEngine {
         this.currentContext = "LEARN";
         this.currentTopicId = topic.id;
         this.currentSubtopicId = sub.id;
+        this.currentCardIndex = typeof subEntry.cardIndex === "number" ? subEntry.cardIndex : 0;
         markFlashcardSeen(sub.id);
 
         const rating = getSubtopicRating(sub.id);
@@ -489,15 +514,19 @@ export class EndlessEngine {
           });
           this._startTask(task, "LEARN", topic.id, sub.id);
         } else {
+          const cards = normalizeFlashcards(sub);
+          const card = cards[this.currentCardIndex] || null;
+          const allowedBlueprintIds = card?.blueprintIds?.length ? card.blueprintIds : null;
           this._showFlashcard(sub, null, () => {
             const latestRating = getSubtopicRating(sub.id);
             const task = generateQuestion(sub, {
               topicId: topic.id,
               subtopicId: sub.id,
-              preferredTier: ratingToTier(latestRating)
+              preferredTier: ratingToTier(latestRating),
+              allowedBlueprintIds
             });
             this._startTask(task, "LEARN", topic.id, sub.id);
-          });
+          }, this.currentCardIndex);
         }
         return;
       }
@@ -549,18 +578,19 @@ export class EndlessEngine {
       }
       const rating = getSubtopicRating(subId);
 
-      // Mastery drop trigger: show flashcard if it was skipped earlier and rating dropped below 75
+      // Mastery drop trigger: generate task first so the refresher flashcard matches it exactly
       if (this.skippedFlashcardForSub.has(subId) && !isMastered(rating)) {
         this.skippedFlashcardForSub.delete(subId);
         markFlashcardSeen(subId);
-        this._showFlashcard(sub, "Mastery dropped — quick refresher before retry", () => {
-          const task = generateQuestion(sub, {
-            topicId: sub.topicId,
-            subtopicId: sub.id,
-            preferredTier: ratingToTier(getSubtopicRating(subId))
-          });
-          this._startTask(task, "REMEDIATION", sub.topicId, sub.id);
+        const task = generateQuestion(sub, {
+          topicId: sub.topicId,
+          subtopicId: sub.id,
+          preferredTier: ratingToTier(rating)
         });
+        const matchedIdx = findCardIndexForBlueprint(sub, task.blueprintId);
+        this._showFlashcard(sub, "Mastery dropped — quick refresher before retry", () => {
+          this._startTask(task, "REMEDIATION", sub.topicId, sub.id);
+        }, matchedIdx >= 0 ? matchedIdx : null);
         return;
       }
 
@@ -573,11 +603,24 @@ export class EndlessEngine {
     }
   }
 
-  _showFlashcard(subtopic, bannerNote, onDone) {
+  _showFlashcard(subtopic, bannerNote, onDone, cardIndex = null) {
     this._stopFlashcardLoop();
     this.symbolBar?.hide();
     this.subView = "FLASHCARD";
     this.fcSubtopic = subtopic;
+    this.fcCards = normalizeFlashcards(subtopic);
+    if (this.fcCards.length > 0) {
+      if (typeof cardIndex === "number" && cardIndex >= 0) {
+        this.fcCardIndex = cardIndex % this.fcCards.length;
+        this.fcCursorBySub.set(subtopic.id, (this.fcCardIndex + 1) % this.fcCards.length);
+      } else {
+        const nextIdx = (this.fcCursorBySub.get(subtopic.id) || 0) % this.fcCards.length;
+        this.fcCardIndex = nextIdx;
+        this.fcCursorBySub.set(subtopic.id, (nextIdx + 1) % this.fcCards.length);
+      }
+    } else {
+      this.fcCardIndex = 0;
+    }
     this.fcBannerNote = bannerNote;
     this.fcOnDone = onDone;
     this.fcElapsedMs = 0;
@@ -740,9 +783,10 @@ export class EndlessEngine {
     const savedCtx = this.currentContext;
     const savedTopicId = this.currentTopicId;
     const savedSubId = this.currentSubtopicId;
-    this._showFlashcard(sub, "FLASHCARD · 0 RR FOR THIS QUESTION", () => {
+    const matchedIdx = findCardIndexForBlueprint(sub, savedTask.blueprintId);
+    this._showFlashcard(sub, "0 RR FOR THIS QUESTION", () => {
       this._startTask(savedTask, savedCtx, savedTopicId, savedSubId, true);
-    });
+    }, matchedIdx >= 0 ? matchedIdx : (savedCtx === "LEARN" && typeof this.currentCardIndex === "number" ? this.currentCardIndex : null));
   }
 
   _startTaskTimer() {
@@ -874,9 +918,10 @@ export class EndlessEngine {
         const sub = getSubtopicById(subId);
         if (sub) {
           markFlashcardSeen(subId);
+          const missedIdx = findCardIndexForBlueprint(sub, this.currentTask?.blueprintId);
           this._showFlashcard(sub, "Mastery dropped — quick refresher before continuing", () => {
             this._advance();
-          });
+          }, missedIdx >= 0 ? missedIdx : null);
           return;
         }
       }
@@ -901,6 +946,8 @@ export class EndlessEngine {
     this.bossOrder = [];
     this.manualTopicId = null;
     this.skippedFlashcardForSub.clear();
+    this.fcCursorBySub.clear();
+    this.currentCardIndex = null;
 
     updateEndlessState({
       completedTopicIds: completed,
@@ -1146,6 +1193,38 @@ export class EndlessEngine {
     const topic = getTopicById(subtopic.topicId);
     const rating = getSubtopicRating(subtopic.id);
     const remaining = Math.max(0, 1 - this.fcElapsedMs / FLASHCARD_DURATION_MS);
+    const cards = Array.isArray(this.fcCards) && this.fcCards.length > 0 ? this.fcCards : normalizeFlashcards(subtopic);
+    const idx = Math.min(Math.max(0, this.fcCardIndex || 0), Math.max(0, cards.length - 1));
+    const fc = cards[idx] || { title: subtopic.title, rows: [], gotchas: [] };
+
+    const eyebrowText = bannerNote ? `${subtopic.title} · ${bannerNote}` : subtopic.title;
+    const counterHtml = cards.length > 1
+      ? `<span class="flashcard-counter">${idx + 1}/${cards.length}</span>`
+      : "";
+    const skipLabel = "skip now →";
+
+    const syntaxRowsHtml = fc.rows
+      .map(
+        (row) => `
+          <div class="flashcard-syntax-row">
+            <code class="flashcard-syntax-code">${escapeHtml(row.code)}</code>
+            ${row.note ? `<span class="flashcard-syntax-note">${escapeHtml(row.note)}</span>` : ""}
+          </div>
+        `
+      )
+      .join("");
+
+    const gotchaHtml =
+      fc.gotchas.length > 0
+        ? `
+          <div class="flashcard-row flashcard-gotcha-section">
+            <span class="flashcard-label">GOTCHA</span>
+            <ul class="flashcard-gotcha-list">
+              ${fc.gotchas.map((g) => `<li class="flashcard-gotcha-item">${escapeHtml(g)}</li>`).join("")}
+            </ul>
+          </div>
+        `
+        : "";
 
     const gateOverlay = this.fcAwaitingStart
       ? `
@@ -1160,28 +1239,21 @@ export class EndlessEngine {
       <div class="endless-container">
         ${this._renderMetaStrip(topic, subtopic, rating)}
         <div class="flashcard-entry-wrap fc-enter ${this.fcAwaitingStart ? "is-gated" : ""}">
-          <div class="flashcard-panel">
+          <div class="flashcard-panel" id="fc-panel">
             <div class="flashcard-header">
               <div class="flashcard-title-group">
-                <span class="flashcard-eyebrow">${escapeHtml(bannerNote || "FLASHCARD")}</span>
-                <h2 class="flashcard-title">${escapeHtml(subtopic.title)}</h2>
+                <span class="flashcard-eyebrow">${escapeHtml(eyebrowText)}</span>
+                <h2 class="flashcard-title">${escapeHtml(fc.title)}</h2>
               </div>
-              <span class="flashcard-pause-badge ${this.fcFrozen ? "" : "hidden"}" id="fc-pause-badge">PAUSED</span>
+              <div class="flashcard-header-right">
+                ${counterHtml}
+                <span class="flashcard-pause-badge ${this.fcFrozen ? "" : "hidden"}" id="fc-pause-badge">PAUSED</span>
+              </div>
             </div>
 
             <div class="flashcard-rows">
-              <div class="flashcard-row">
-                <span class="flashcard-label">Syntax</span>
-                <code class="flashcard-syntax">${escapeHtml(subtopic.flashcard.syntax)}</code>
-              </div>
-              <div class="flashcard-row">
-                <span class="flashcard-label">Gotcha / Complexity</span>
-                <p class="flashcard-text">${escapeHtml(subtopic.flashcard.gotcha)}</p>
-              </div>
-              <div class="flashcard-row">
-                <span class="flashcard-label">Use Case</span>
-                <p class="flashcard-text">${escapeHtml(subtopic.flashcard.useCase)}</p>
-              </div>
+              <div class="flashcard-syntax-box">${syntaxRowsHtml}</div>
+              ${gotchaHtml}
             </div>
 
             <div class="flashcard-progress-track ${this.fcFrozen ? "paused" : ""}" id="fc-progress-track">
@@ -1190,8 +1262,8 @@ export class EndlessEngine {
 
             <div class="flashcard-hint-row">
               <span><kbd>Space</kbd> pause / resume</span>
-              <span>any key to skip to recall</span>
-              <button class="action-link" id="fc-btn-skip">skip now →</button>
+              <span class="flashcard-hint-mid">any key to skip</span>
+              <button type="button" class="action-link" id="fc-btn-skip">${skipLabel}</button>
             </div>
           </div>
           ${gateOverlay}
@@ -1204,9 +1276,24 @@ export class EndlessEngine {
       gateEl.addEventListener("click", () => this._revealGatedFlashcard());
     }
 
+    const panelEl = this.root.querySelector("#fc-panel");
+    if (panelEl && !this.fcAwaitingStart) {
+      panelEl.addEventListener("click", (e) => {
+        if (e.target.closest("#fc-btn-skip")) return;
+        this.fcFrozen = !this.fcFrozen;
+        if (!this.fcFrozen) {
+          this.fcLastTickMs = Date.now();
+        }
+        this._updateFlashcardPauseUI();
+      });
+    }
+
     const skipBtn = this.root.querySelector("#fc-btn-skip");
     if (skipBtn) {
-      skipBtn.addEventListener("click", () => this._dismissFlashcard(false));
+      skipBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this._dismissFlashcard(false);
+      });
     }
 
     const topicBtn = this.root.querySelector("#endless-topic-btn");
@@ -1419,6 +1506,8 @@ export class EndlessEngine {
     this.transitioning = false;
     this.currentTaskRRBlocked = false;
     this.skippedFlashcardForSub.clear();
+    this.fcCursorBySub.clear();
+    this.currentCardIndex = null;
     this.subtopicOrder = [];
     this.bossOrder = [];
     this.currentTask = null;

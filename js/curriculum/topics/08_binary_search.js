@@ -13,11 +13,44 @@ export const TOPIC_08_BINARY_SEARCH = {
       id: "bs-classic",
       topicId: "08_binary_search",
       title: "Classic [l, r] Search",
-      flashcard: {
-        syntax: "while (l <= r) { int mid = l + (r - l) / 2; ... }",
-        gotcha: "Always use l + (r - l) / 2 to avoid signed int overflow. Closed [l, r] uses while (l <= r) with r = mid - 1 and l = mid + 1.",
-        useCase: "Exact target search in sorted arrays in O(log n) time."
-      },
+      flashcards: [
+        {
+          title: "Closed Bounds & Loop",
+          blueprintIds: ["bs-init-lr", "bs-while-le"],
+          rows: [
+            { code: "int l = 0, r = (int)a.size() - 1;", note: "closed [l, r]" },
+            { code: "while (l <= r)", note: "inclusive" }
+          ],
+          gotchas: ["Cast a.size() to (int) before subtracting 1"]
+        },
+        {
+          title: "Safe Midpoint",
+          blueprintIds: ["bs-mid"],
+          rows: [{ code: "int mid = l + (r - l) / 2;", note: "no overflow" }],
+          gotchas: ["Never use (l + r) / 2 on large ints"]
+        },
+        {
+          title: "Hit & Narrow",
+          blueprintIds: ["bs-hit-ret", "bs-narrow-branch", "bs-body-step"],
+          rows: [{ code: "if (a[mid] < t) l = mid + 1; else r = mid - 1;", note: "halve · O(log n)" }],
+          gotchas: ["Return mid immediately if a[mid] == t"]
+        },
+        {
+          title: "Insert Position",
+          blueprintIds: ["bs-insert-pos"],
+          rows: [{ code: "return l;", note: "after loop ends" }],
+          gotchas: ["When l > r, l points to the insertion slot"]
+        },
+        {
+          title: "Half-Open [l, r)",
+          blueprintIds: ["bs-half-open-hdr", "bs-half-open-step"],
+          rows: [
+            { code: "int l = 0, r = (int)a.size(); while (l < r)", note: "half-open" },
+            { code: "if (a[m] < t) l = m + 1; else r = m;", note: "lower bound" }
+          ],
+          gotchas: ["Keep r = m (not m - 1) in half-open search"]
+        }
+      ],
       blueprints: [
         {
           id: "bs-mid",
@@ -112,11 +145,41 @@ export const TOPIC_08_BINARY_SEARCH = {
       id: "bs-first-last",
       topicId: "08_binary_search",
       title: "First & Last Occurrence",
-      flashcard: {
-        syntax: "if (a[mid] >= target) { ans = mid; r = mid - 1; } else l = mid + 1;",
-        gotcha: "Save ans = mid when a candidate matches, then keep searching left (r = mid - 1) for FIRST or right (l = mid + 1) for LAST!",
-        useCase: "Find First and Last Position in Sorted Array, count duplicates in O(log n)."
-      },
+      flashcards: [
+        {
+          title: "Sentinel Init",
+          blueprintIds: ["bsfl-init-ans"],
+          rows: [{ code: "int ans = -1;", note: "not-found flag" }],
+          gotchas: ["Stays -1 if no matching element exists"]
+        },
+        {
+          title: "Save & Push Left/Right",
+          blueprintIds: ["bsfl-save-left", "bsfl-save-right"],
+          rows: [
+            { code: "ans = m; r = m - 1;", note: "first match" },
+            { code: "ans = m; l = m + 1;", note: "last match" }
+          ],
+          gotchas: ["Save ans before narrowing to keep searching"]
+        },
+        {
+          title: "First / Last Branch",
+          blueprintIds: ["bsfl-first-branch", "bsfl-last-branch", "bsfl-first-eq", "bsfl-last-eq"],
+          rows: [{ code: "if (a[m] >= t) { ans = m; r = m - 1; } else l = m + 1;", note: "flip for last" }],
+          gotchas: ["Use <= and l = m + 1 for LAST index"]
+        },
+        {
+          title: "Verify Exact Match",
+          blueprintIds: ["bsfl-verify-exact"],
+          rows: [{ code: "return (ans != -1 && a[ans] == t) ? ans : -1;", note: "guard miss" }],
+          gotchas: ["Check ans != -1 before indexing a[ans]"]
+        },
+        {
+          title: "Duplicate Count",
+          blueprintIds: ["bsfl-count-from-pair"],
+          rows: [{ code: "int cnt = (first == -1) ? 0 : last - first + 1;", note: "O(log n)" }],
+          gotchas: ["Return 0 if first == -1"]
+        }
+      ],
       blueprints: [
         {
           id: "bsfl-init-ans",
@@ -213,11 +276,50 @@ export const TOPIC_08_BINARY_SEARCH = {
       id: "bs-stl-bounds",
       topicId: "08_binary_search",
       title: "STL lower_bound & upper_bound",
-      flashcard: {
-        syntax: "int idx = lower_bound(a.begin(), a.end(), x) - a.begin(); | upper_bound(...) - a.begin()",
-        gotcha: "lower_bound finds first >= x; upper_bound finds first > x. Subtract a.begin() to get the integer index!",
-        useCase: "Fast O(log n) sorted lookups, frequency count (ub - lb), and LIS patience sorting."
-      },
+      flashcards: [
+        {
+          title: "STL Binary Search",
+          blueprintIds: ["bsstl-bsearch"],
+          rows: [{ code: "bool found = binary_search(a.begin(), a.end(), t);", note: "bool · O(log n)" }],
+          gotchas: ["Returns true/false only — not the index"]
+        },
+        {
+          title: "lower_bound / upper_bound",
+          blueprintIds: ["bsstl-it-decl", "bsstl-it-to-idx", "bsstl-idx-oneline"],
+          rows: [
+            { code: "lower_bound(a.begin(), a.end(), x) - a.begin()", note: "first >= x" },
+            { code: "upper_bound(a.begin(), a.end(), x) - a.begin()", note: "first > x" }
+          ],
+          gotchas: ["Subtract a.begin() to get the integer index"]
+        },
+        {
+          title: "Verify Iterator Hit",
+          blueprintIds: ["bsstl-not-found"],
+          rows: [{ code: "if (it == a.end() || *it != t) return -1;", note: "check end() first" }],
+          gotchas: ["Never dereference *it when it == a.end()"]
+        },
+        {
+          title: "Frequency & Last <=",
+          blueprintIds: ["bsstl-freq-count", "bsstl-last-le"],
+          rows: [
+            { code: "upper_bound(...) - lower_bound(...)", note: "count of t" },
+            { code: "upper_bound(...) - a.begin() - 1", note: "last <= t" }
+          ],
+          gotchas: ["Returns -1 if every element is > t"]
+        },
+        {
+          title: "LIS Patience Step",
+          blueprintIds: ["bsstl-lis-step"],
+          rows: [{ code: "auto it = lower_bound(tails.begin(), tails.end(), x);", note: "replace or push" }],
+          gotchas: ["If it == tails.end() push x, else *it = x"]
+        },
+        {
+          title: "equal_range Pair",
+          blueprintIds: ["bsstl-pair-range"],
+          rows: [{ code: "auto [loIt, hiIt] = equal_range(a.begin(), a.end(), t);", note: "both bounds" }],
+          gotchas: ["Gives [lower_bound, upper_bound) in one call"]
+        }
+      ],
       blueprints: [
         {
           id: "bsstl-it-decl",
@@ -315,11 +417,44 @@ export const TOPIC_08_BINARY_SEARCH = {
       id: "bs-answer-rotated",
       topicId: "08_binary_search",
       title: "BS on Answer & Rotated Arrays",
-      flashcard: {
-        syntax: "if (canDo(mid)) { ans = mid; r = mid - 1; } else l = mid + 1; | if (a[l] <= a[mid])",
-        gotcha: "In rotated sorted arrays, ALWAYS check which half is sorted first (a[l] <= a[mid]), then check if target lies inside it.",
-        useCase: "Koko Eating Bananas, Ship Packages, Search in Rotated Sorted Array, Find Minimum."
-      },
+      flashcards: [
+        {
+          title: "BS on Answer",
+          blueprintIds: ["bsar-min-ans", "bsar-max-ans"],
+          rows: [
+            { code: "if (ok(m)) { ans = m; r = m - 1; }", note: "minimize" },
+            { code: "if (ok(m)) { ans = m; l = m + 1; }", note: "maximize" }
+          ],
+          gotchas: ["Shrink toward better feasible answers"]
+        },
+        {
+          title: "Rotated Sorted Half",
+          blueprintIds: ["bsar-left-sorted", "bsar-in-left-half", "bsar-in-right-half"],
+          rows: [{ code: "if (a[l] <= a[m])", note: "left half sorted" }],
+          gotchas: ["Find the sorted half first, then check target range"]
+        },
+        {
+          title: "Peak & Rotated Min",
+          blueprintIds: ["bsar-peak-step", "bsar-rot-min"],
+          rows: [
+            { code: "if (a[m] < a[m + 1]) l = m + 1; else r = m;", note: "climb peak" },
+            { code: "if (a[m] > a[r]) l = m + 1; else r = m;", note: "rotated min" }
+          ],
+          gotchas: ["Use while (l < r) when assigning r = m"]
+        },
+        {
+          title: "Overflow-Safe Sqrt",
+          blueprintIds: ["bsar-sqrt-cmp"],
+          rows: [{ code: "if (m <= x / m)", note: "avoids m * m" }],
+          gotchas: ["Requires m > 0 to avoid division by zero"]
+        },
+        {
+          title: "Integer Ceiling Div",
+          blueprintIds: ["bsar-ceil-div"],
+          rows: [{ code: "hrs += (pile + k - 1) / k;", note: "ceil(pile / k)" }],
+          gotchas: ["Avoids floating-point ceil() rounding bugs"]
+        }
+      ],
       blueprints: [
         {
           id: "bsar-min-ans",
