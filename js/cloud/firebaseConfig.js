@@ -7,3 +7,12 @@ export const firebaseConfig = {
   appId: "1:134142427083:web:7c4a5f6b56fe7129c5c04e",
   measurementId: "G-0G3STQWP28"
 };
+
+export function isFirebaseConfigured() {
+  return Boolean(
+    firebaseConfig &&
+    firebaseConfig.apiKey &&
+    !firebaseConfig.apiKey.includes("YOUR_") &&
+    firebaseConfig.projectId
+  );
+}
