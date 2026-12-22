@@ -9,6 +9,8 @@ import { isTaskSolved } from "./matcher.js";
 import { sound } from "../audio.js";
 import { prefersReducedMotion, animateDirectionalEnter, animateModalClose, updateSlidingPill } from "../ui/transitions.js";
 import { applyTaskRR, applyBlitzRoundBonus } from "../core/rankEngine.js";
+import { MobileSymbolBar, isSymbolAutoFillEnabled } from "../core/mobileInput.js";
+import { AUTO_FILL_TOKENS } from "../core/inputValidator.js";
 
 const BLITZ_SECONDS = 60;
 
@@ -112,31 +114,12 @@ export class BlitzEngine {
   _bindEvents() {
     this.el.hiddenInput.addEventListener("input", (e) => {
       if (!this.active || this.finished) return;
-      this._startTimerIfNeeded();
-      this._pulseCaret();
+      this._processBlitzInput(e.inputType);
+    });
 
-      const val = this.el.hiddenInput.value;
-      const target = this.currentTask.target;
-
-      if (e.inputType && e.inputType.startsWith("insert") && val.length > 0) {
-        const idx = val.length - 1;
-        this.totalKeystrokes += 1;
-
-        if (!this.ghostMode || (idx < target.length && val[idx] === target[idx])) {
-          this.correctKeystrokes += 1;
-          sound.tick();
-        } else {
-          this.taskErrors += 1;
-          sound.error();
-        }
-      }
-
-      this._renderCodeDisplay(val);
-      this._updateHUD();
-
-      if (isTaskSolved(val, this.currentTask)) {
-        this._handlePass();
-      }
+    this.el.hiddenInput.addEventListener("focus", () => {
+      this._syncSymbolBarVisibility();
+      this.symbolBar?.syncPositionSoon();
     });
 
     this.el.hiddenInput.addEventListener("keydown", (e) => {
@@ -320,6 +303,7 @@ export class BlitzEngine {
     } else if (!this.finished) {
       this.focusInput();
     }
+    this._syncSymbolBarVisibility();
   }
 
   deactivate() {
@@ -328,6 +312,7 @@ export class BlitzEngine {
     this.pausedAtMs = 0;
     this._hidePauseMenu(true);
     this._closeScopeMenu();
+    this.symbolBar?.hide();
     clearInterval(this.timerId);
     this.running = false;
   }
@@ -338,6 +323,7 @@ export class BlitzEngine {
     this.pausedAtMs = performance.now();
     clearInterval(this.timerId);
     this.el.focusOverlay?.classList.add("hidden");
+    this.symbolBar?.hide();
     this._showPauseMenu();
   }
 
@@ -354,6 +340,92 @@ export class BlitzEngine {
       this._startTimerInterval();
     }
     if (!this.finished) this.focusInput();
+    this._syncSymbolBarVisibility();
+  }
+
+  _processBlitzInput(inputType = "insertText") {
+    this._startTimerIfNeeded();
+    this._pulseCaret();
+
+    let val = this.el.hiddenInput.value;
+    const target = this.currentTask.target;
+    const isInsert = inputType && inputType.startsWith("insert") && val.length > 0;
+
+    if (isInsert) {
+      const idx = val.length - 1;
+      this.totalKeystrokes += 1;
+
+      if (!this.ghostMode || (idx < target.length && val[idx] === target[idx])) {
+        this.correctKeystrokes += 1;
+        sound.tick();
+      } else {
+        this.taskErrors += 1;
+        sound.error();
+      }
+
+      // Automatic symbol auto-fill when auto: on and typed prefix matches cleanly
+      if (isSymbolAutoFillEnabled() && val === target.slice(0, val.length)) {
+        let pos = val.length;
+        let lastTok = null;
+        while (pos < target.length) {
+          const tok = AUTO_FILL_TOKENS.find((t) => target.startsWith(t, pos));
+          if (!tok) break;
+          lastTok = tok;
+          pos += tok.length;
+        }
+        if (pos > val.length) {
+          if ((lastTok === "," || lastTok === ";") && target[pos] === " ") {
+            pos += 1;
+          }
+          val = target.slice(0, pos);
+          this.el.hiddenInput.value = val;
+        }
+      }
+    }
+
+    this._renderCodeDisplay(val);
+    this._updateHUD();
+
+    if (isTaskSolved(val, this.currentTask)) {
+      this._handlePass();
+    }
+  }
+
+  _ensureSymbolBar() {
+    if (this.symbolBar || typeof document === "undefined") return;
+    this.symbolBar = new MobileSymbolBar({
+      onInsert: (sym) => {
+        if (!this.active || this.paused || this.finished) return;
+        this.el.hiddenInput.value += sym;
+        this._processBlitzInput("insertText");
+        this.focusInput();
+      },
+      onHint: () => {
+        if (!this.active || this.paused || this.finished) return;
+        this.showHint();
+      },
+      onSkip: () => {
+        if (!this.active || this.paused || this.finished) return;
+        this.handleSkip();
+      },
+      onPause: () => {
+        this.pause();
+      },
+      onAutoChange: () => {}
+    });
+  }
+
+  _syncSymbolBarVisibility() {
+    const isTouchOrTablet =
+      typeof window !== "undefined" &&
+      ((typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
+        window.innerWidth <= 1180);
+    if (this.active && !this.paused && !this.finished && isTouchOrTablet) {
+      this._ensureSymbolBar();
+      this.symbolBar?.show();
+    } else {
+      this.symbolBar?.hide();
+    }
   }
 
   _showPauseMenu() {

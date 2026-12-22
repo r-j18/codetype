@@ -36,7 +36,12 @@ export const IGNORED_KEYS = new Set([
 ]);
 
 const DELIMITERS = new Set([";", ")", "}", "]", ",", "\n", "("]);
-const AUTO_FILL_TOKENS = ["->", ";", "(", ")", "{", "}", "<", ">", "[", "]", "_", ".", ","];
+export const AUTO_FILL_TOKENS = [
+  "->", "::", "<<", ">>", "==", "!=", "<=", ">=", "++", "--", "&&", "||",
+  "+=", "-=", "*=", "/=", "%=",
+  "=", ";", "(", ")", "{", "}", "<", ">", "[", "]", "_", ".", ",",
+  "+", "-", "*", "/", "%", "!", "&", "|", "^", "~", "?", ":", "'", '"', "\\"
+];
 
 /**
  * Optimal String Alignment / Damerau-Levenshtein distance.

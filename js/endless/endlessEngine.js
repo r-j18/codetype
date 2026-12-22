@@ -1292,6 +1292,8 @@ export class EndlessEngine {
         if (this.active && !this.paused && this.subView === "TASK" && !this.transitioning) {
           if (this.taskTimer) this.taskTimer.resume();
           this._syncStopwatchUI(true);
+          this._syncSymbolBarVisibility();
+          this.symbolBar?.syncPositionSoon();
         }
       });
       codeBox.addEventListener("click", () => mobileInput.focus({ preventScroll: true }));

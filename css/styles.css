@@ -1427,3 +1427,12 @@ kbd {
   padding: 0 9px;
   color: var(--text-sub, #a0a3a8);
 }
+
+.sym-btn.sym-act {
+  min-width: 34px;
+  padding: 0 7px;
+}
+
+.sym-btn.sym-act svg {
+  display: block;
+}
